@@ -16,6 +16,7 @@
     "build:local": "vite build",
     "test:cloud": "NEXT_PUBLIC_SUPABASE_URL=https://fixture.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture npm run build && node tests/cloud.js",
     "check:secrets": "node scripts/check-secrets.mjs --history",
+    "screenshots": "npm run build:local && node scripts/screenshots.mjs",
     "check:subject": "node scripts/conventional.mjs"
   },
   "devDependencies": {
