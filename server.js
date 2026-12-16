@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { join, extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { initial, validate } from "./src/model.js";
@@ -240,14 +241,21 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     throw Error("Set canonical HTTPS ORIGIN");
   if (!prod && !keys.some(Boolean)) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const file = join(dir, "access.txt");
-    if (!existsSync(file))
-      writeFileSync(file, [token(), token()].join("\n"), {
-        mode: 0o600,
-        flag: "wx",
-      });
-    keys = readFileSync(file, "utf8").trim().split("\n");
-    console.log("Local member keys: " + file);
+    const file = join(dir, ".env.local");
+    const legacy = join(dir, "access.txt");
+    if (!existsSync(file) && existsSync(legacy)) {
+      // Existing private installations can still sign in with their original keys.
+      keys = readFileSync(legacy, "utf8").trim().split("\n");
+    } else {
+      if (!existsSync(file)) {
+        writeFileSync(file, `KEY_A=${token()}\nKEY_B=${token()}\n`, {
+          mode: 0o600,
+          flag: "wx",
+        });
+      }
+      const local = parseEnv(readFileSync(file, "utf8"));
+      keys = [local.KEY_A, local.KEY_B];
+    }
   }
   app(dir, keys, origin).listen(port, prod ? "0.0.0.0" : "127.0.0.1", () =>
     console.log(origin),
