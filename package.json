@@ -15,7 +15,8 @@
     "test:mobile": "npm run build:local && node tests/mobile.js",
     "build:local": "vite build",
     "test:cloud": "NEXT_PUBLIC_SUPABASE_URL=https://fixture.supabase.co NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_fixture npm run build && node tests/cloud.js",
-    "check:secrets": "node scripts/check-secrets.mjs --history"
+    "check:secrets": "node scripts/check-secrets.mjs --history",
+    "check:subject": "node scripts/conventional.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
