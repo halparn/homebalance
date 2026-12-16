@@ -1,0 +1,12 @@
+data/
+*.sqlite*
+.env*
+tests/
+docs/
+dist/
+server.js
+index.html
+Dockerfile
+compose.yaml
+supabase/
+*.md

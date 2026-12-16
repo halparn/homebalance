@@ -1,0 +1,15 @@
+services:
+  household:
+    build: .
+    restart: unless-stopped
+    environment:
+      ORIGIN: ${ORIGIN:?Set the HTTPS origin}
+      KEY_A: ${KEY_A:?Set the first key}
+      KEY_B: ${KEY_B:?Set the second key}
+    volumes:
+      - household-data:/data
+    ports:
+      - "127.0.0.1:3100:3000"
+volumes:
+  household-data:
+    name: household-private-data

@@ -1,0 +1,10 @@
+package-lock.json
+
+PRD.md
+data/
+playwright-report/
+test-results/
+
+.next/
+out/
+next-env.d.ts
