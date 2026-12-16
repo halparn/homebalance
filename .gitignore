@@ -10,7 +10,6 @@ next-env.d.ts
 # Local configuration and credentials
 .env
 .env.*
-!.env.example
 .vercel/
 supabase/.temp/
 *.pem
@@ -29,3 +28,20 @@ test-results/
 PRD.md
 household-backup*.json
 household-*.csv
+
+# Credentials and local exports
+access.txt
+credentials
+credentials.json
+.npmrc
+.netrc
+.aws/
+.ssh/
+secret/
+secrets/
+id_rsa
+id_ed25519
+*.p12
+*.pfx
+*.jks
+*.db

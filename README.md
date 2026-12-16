@@ -6,6 +6,12 @@ A Turkish and English mobile-first PWA for two people sharing one household. It 
 
 Use `dev` for development and `master` for reviewed releases. The repository configuration disables Vercel Git deployments for `dev`. Set Vercel's production branch to `master` when connecting the project. Keep Supabase automatic branching and automatic production deployments disabled. Apply reviewed migrations separately during approved releases. A push to `dev` should never change the production database.
 
+## Credential handling
+
+Keep all credential values out of version control. Use provider secrets for privileged operations. Never use a public environment variable for an administrative key, database connection string, password or personal token. Only the Supabase project URL and publishable client key belong in the public build. The browser can read both. User authentication and database policies control data access.
+
+Use separate random `KEY_A` and `KEY_B` environment variables for the optional local server. Do not share keys in issues, pull requests or logs. Before publishing run `npm run check:secrets` in the full checkout. It inspects files, the index and local history for private paths, common credential patterns and known local application keys. It is a heuristic. Review changes manually as well. If a secret is ever published, revoke or rotate it immediately.
+
 ## Managed production target
 
 Next.js exports the mobile app for Vercel. Supabase provides Auth, PostgreSQL and private Storage. Production needs no Docker server. The previous local app is retained for offline development and migration. These environments are independent.
@@ -36,7 +42,7 @@ npm ci
 npm run dev
 ```
 
-Open [the local app](http://127.0.0.1:3000). Use the exact address shown in the terminal. The first local start creates `data/access.txt` with two independent random keys. The first line opens the first profile and the second opens the second profile. Keep this file private. Stop the server with Ctrl+C. Run `npm start` to reuse an existing build or `npm run dev` to rebuild and start again.
+Open [the local app](http://127.0.0.1:3000). Use the exact address shown in the terminal. Without server environment variables, the first local start creates `data/.env.local` with two independent random keys. Use the value after `KEY_A=` or `KEY_B=`. Existing installations can still use their ignored `data/access.txt` until migrated. Keep this file private. Stop the server with Ctrl+C. Run `npm start` to reuse an existing build or `npm run dev` to rebuild and start again.
 
 Local mode listens on this computer only. The phones need a shared HTTPS deployment. The app requires connectivity and stores only the theme preference in browser local storage.
 

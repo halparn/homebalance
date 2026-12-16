@@ -21,6 +21,9 @@ Use GitHub only through a separate connection explicitly authorized by the user.
 - Keep passwords and secret keys out of source code, client applications, and logs. Restrict shared data to authorized users at the server or database level.
 - Obtain explicit user authorization before pushing to GitHub, deploying to production, starting paid services, or risking data loss. Do not ask again for authorization already granted.
 
+- Treat both branches as public. Never commit credentials, local settings, database dumps, private keys or real member data. Use private environment variables or provider secret stores. Only the Supabase project URL and client publishable key may be exposed as public build settings.
+- Before any push run `npm run check:secrets` and review the exact outgoing file list. Never upload ignored files through the GitHub connector. Stop on any match and report only its location.
+
 ## Delivery
 
 - Run relevant existing tests and verify the affected flow. Check the build when feasible after application code changes.

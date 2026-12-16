@@ -40,7 +40,7 @@ test("active minutes and weighted effort stay separate", () => {
 });
 test("two members, authorization, stale writes, restart, editing and deletion", async (t) => {
   const dir = mkdtempSync(tmpdir() + "/house-"),
-    keys = ["a".repeat(32), "b".repeat(32)],
+    keys = [crypto.randomUUID(), crypto.randomUUID()],
     origin = "https://house.test";
   let url, server;
   async function start() {
@@ -87,7 +87,7 @@ test("two members, authorization, stale writes, restart, editing and deletion", 
 });
 test("receipts require membership, survive backup and follow deletion", async (t) => {
   const dir = mkdtempSync(tmpdir() + "/attachments-"),
-    keys = ["a".repeat(32), "b".repeat(32)],
+    keys = [crypto.randomUUID(), crypto.randomUUID()],
     origin = "https://home.test";
   const server = app(dir, keys, origin);
   server.listen(0, "127.0.0.1");
