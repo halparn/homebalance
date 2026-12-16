@@ -31,7 +31,7 @@ function pending(s) {
     .filter((t) => !t.done)
     .sort((a, b) => a.date.localeCompare(b.date));
 }
-function Item({ t, s, save }) {
+function Item({ t, s, save, me }) {
   const due = t.date <= today();
   return (
     <div className="line">
@@ -52,7 +52,7 @@ function Item({ t, s, save }) {
           {t.last ? " " + tr("· Son:") + " " + t.last : ""}
         </small>
       </div>
-      {!t.done && (
+      {!t.done && t.who === me && (
         <button
           className="active"
           aria-label={t.type === "work" ? tr("Tamamla") : tr("Ödendi")}
@@ -77,7 +77,7 @@ function Item({ t, s, save }) {
     </div>
   );
 }
-export function Alerts({ s, save }) {
+export function Alerts({ s, save, me }) {
   const [open, O] = useState(false);
   const due = pending(s).filter((t) => t.date <= today());
   return (
@@ -95,7 +95,7 @@ export function Alerts({ s, save }) {
           <section>
             <h2>{tr("Bildirimler")}</h2>
             {due.length ? (
-              due.map((t) => <Item key={t.id} {...{ s, t, save }} />)
+              due.map((t) => <Item key={t.id} {...{ s, t, save, me }} />)
             ) : (
               <p>{tr("Bugün bekleyen bir iş veya ödeme yok.")}</p>
             )}
@@ -130,7 +130,7 @@ export function Planner({ s, me, save, compact, expense = false, go }) {
         )}
       </h2>
       {list.map((t) => (
-        <Item key={t.id} {...{ t, s, save }} />
+        <Item key={t.id} {...{ t, s, save, me }} />
       ))}
       {!list.length && (
         <small>
@@ -148,7 +148,7 @@ export function Planner({ s, me, save, compact, expense = false, go }) {
             {done.length})
           </summary>
           {done.map((t) => (
-            <Item key={t.id} {...{ t, s, save }} />
+            <Item key={t.id} {...{ t, s, save, me }} />
           ))}
         </details>
       )}

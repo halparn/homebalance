@@ -73,17 +73,26 @@ test("two members, authorization, stale writes, restart, editing and deletion", 
       .status,
     403,
   );
+  assert.equal((await req(one, { version: 0, state })).status, 403);
+  state.rows = [a];
   assert.equal((await req(one, { version: 0, state })).status, 200);
   assert.equal((await req(two, { version: 0, state })).status, 409);
   await new Promise((resolve) => server.close(resolve));
   await start();
   assert.deepEqual((await (await req(two)).json()).state, state);
   state.rows[0].amount = 100;
-  assert.equal((await req(two, { version: 1, state })).status, 200);
+  assert.equal((await req(two, { version: 1, state })).status, 403);
+  assert.equal((await req(one, { version: 1, state })).status, 200);
   assert.equal((await (await req(one)).json()).state.rows[0].amount, 100);
   state.rows = [];
+  assert.equal((await req(two, { version: 2, state })).status, 403);
   assert.equal((await req(one, { version: 2, state })).status, 200);
-  assert.equal((await (await req(two)).json()).state.rows.length, 0);
+  state.people[0].name = "Alex";
+  assert.equal((await req(two, { version: 3, state })).status, 403);
+  state.people = initial().people;
+  state.rows = [b];
+  assert.equal((await req(two, { version: 3, state })).status, 200);
+  assert.deepEqual((await (await req(one)).json()).state.rows, [b]);
 });
 test("receipts require membership, survive backup and follow deletion", async (t) => {
   const dir = mkdtempSync(tmpdir() + "/attachments-"),

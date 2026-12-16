@@ -248,6 +248,13 @@ dialog {
   box-shadow: 0 4px 15px #2b1c5a04;
   min-width: 0;
 }
+.entry-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.entry-fields,
 article,
 form,
 section {

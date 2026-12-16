@@ -2,6 +2,8 @@
 
 The two members share a ledger, work history and planner. Personal entries stay visible to both people but do not affect shared totals. Use the timeline filters for individual records and the dashboard month picker for past reviews.
 
+Each signed-in member controls their own name, avatar, color and ledger entries. Either member can plan a task for either person. Only the assigned person can mark it complete and record the work or payment. Beneficiaries and expense splits do not change who owns the entry.
+
 ## Finance
 
 Money uses integer kuruş. Each shared charge allocates the rounded first member's share and assigns the exact remainder to the second. A payment made entirely on behalf of one member assigns that member 100%. The net credit equals paid minus owed plus transfers sent minus transfers received.

@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
-import { parseEnv } from "node:util";
+import { isDeepStrictEqual, parseEnv } from "node:util";
 import { join, extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { initial, validate } from "./src/model.js";
@@ -28,7 +28,7 @@ export function app(dir, keys, origin) {
     "CREATE TABLE IF NOT EXISTS receipts(ref TEXT PRIMARY KEY, data TEXT NOT NULL)",
   );
   const readReceipt = db.prepare("SELECT data FROM receipts WHERE ref=?");
-  function commit(input) {
+  function commit(input, me) {
     const { state, version } = input;
     const refs = new Set();
     db.exec("BEGIN IMMEDIATE");
@@ -43,6 +43,25 @@ export function app(dir, keys, origin) {
           delete row.receipt;
         }
         if (row.receiptRef) refs.add(row.receiptRef);
+      }
+      const current = db
+        .prepare("SELECT body FROM home WHERE id=1 AND version=?")
+        .get(version);
+      if (!current) {
+        db.exec("ROLLBACK");
+        return 0;
+      }
+      const before = JSON.parse(current.body);
+      const partnerRows = (snapshot) =>
+        new Map(
+          snapshot.rows.filter((r) => r.who !== me).map((r) => [r.id, r]),
+        );
+      if (
+        !isDeepStrictEqual(before.people[1 - me], state.people[1 - me]) ||
+        !isDeepStrictEqual(partnerRows(before), partnerRows(state))
+      ) {
+        db.exec("ROLLBACK");
+        return -2;
       }
       const sizes = new Map(
         db
@@ -175,7 +194,8 @@ export function app(dir, keys, origin) {
         try {
           validate(input.state);
           if (!Number.isSafeInteger(input.version)) return send(400);
-          const result = commit(input);
+          const result = commit(input, session.who);
+          if (result === -2) return send(403);
           if (result === -1) return send(413);
           if (!result) return send(409);
         } catch {

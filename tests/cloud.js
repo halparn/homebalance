@@ -74,6 +74,20 @@ try {
       .filter({ hasText: i ? "42,25" : "42.25" })
       .waitFor();
     assert.equal(home.state.rows[0].amount, 4225);
+    assert.equal(home.state.rows[0].who, 0);
+    if (i) {
+      await p.getByRole("button", { name: "Harcama Ekle" }).click();
+      await p.locator("input[name=amount]").fill("42,25");
+      await p.getByRole("button", { name: "Kaydet" }).click();
+      await p.locator("dialog").waitFor({ state: "hidden" });
+      assert.deepEqual(
+        home.state.rows.map((r) => [r.who, r.amount]),
+        [
+          [1, 4225],
+          [0, 4225],
+        ],
+      );
+    }
     await p.close();
   }
   console.log(

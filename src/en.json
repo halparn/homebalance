@@ -1,4 +1,9 @@
 {
+  "Adım": "My name",
+  "Kayıt ayrıntıları": "Entry details",
+  "Bu kaydı yalnızca sahibi değiştirebilir.": "Only the owner can change this entry.",
+  "Yalnızca kendi profilinizi ve kayıtlarınızı değiştirebilirsiniz.": "You can only change your own profile and entries.",
+  "kayıt geri yüklensin mi? Profiliniz, kendi kayıtlarınız, ortak planlar ve ayarlar değişir.": "entries to restore. Replace your profile, your entries, shared plans and settings?",
   "Ana Sayfa": "Home",
   "Harcamalar": "Expenses",
   "Ev İşleri": "Chores",
@@ -135,7 +140,6 @@
   "JSON yedek": "JSON backup",
   "JSON tüm kayıt ve ekleri içerir. Güvenli bir yerde saklayın.": "The JSON file includes all entries and attachments. Store it securely.",
   "JSON yedeğini geri yükle": "Restore JSON backup",
-  "kayıt ile mevcut tüm veriler değiştirilsin mi? Önce yedek alın.": "entries will replace all current data. Back up first. Continue?",
   "Geçersiz yedek.": "Invalid backup.",
   "Bütçe tutarını kontrol edin.": "Check the budget amount.",
   "Ev halkı": "Household members",
