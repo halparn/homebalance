@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bilingual Mobile UI"
+  short_description: "Check Turkish and English flows across two devices"
+  default_prompt: "Use $homebalance-mobile to check the expense form in both languages at phone widths."

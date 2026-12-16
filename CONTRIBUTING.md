@@ -17,3 +17,7 @@ Run `npm run check:subject -- "fix(ledger): preserve split totals"` before creat
 ## Before review
 
 Run `npm run check`, `npm test` and `npm run check:secrets`. For changes to the UI, run both browser suites. Explain what you verified and what remains untested. Use synthetic data in screenshots. Do not post credentials or personal records in issues or PRs.
+
+## Finding the right checks
+
+Use the [verification map](docs/engineering/verification.md) to connect changed behavior to tests. The [Codex guide](docs/engineering/codex.md) shows which instructions apply when work spans multiple directories.

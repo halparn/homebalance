@@ -26,6 +26,7 @@ test-results/
 
 # Local requirements and private backups
 PRD.md
+/IMPLEMENTATION_PLAN.md
 household-backup*.json
 household-*.csv
 

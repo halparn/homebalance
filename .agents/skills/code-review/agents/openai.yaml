@@ -1,0 +1,4 @@
+interface:
+  display_name: "Code Review"
+  short_description: "Review changes for regressions and missing evidence"
+  default_prompt: "Use $code-review to review the current changes for duplicate task completion and stale writes."

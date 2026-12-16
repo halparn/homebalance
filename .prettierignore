@@ -1,6 +1,7 @@
 package-lock.json
 
 PRD.md
+IMPLEMENTATION_PLAN.md
 data/
 playwright-report/
 test-results/

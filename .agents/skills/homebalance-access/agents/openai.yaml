@@ -1,0 +1,4 @@
+interface:
+  display_name: "Household Access"
+  short_description: "Verify member access, receipt privacy and stale writes"
+  default_prompt: "Use $homebalance-access to review a receipt access change across both storage modes."
