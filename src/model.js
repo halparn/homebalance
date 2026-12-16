@@ -48,8 +48,8 @@ export function initial() {
   return {
     v: 1,
     people: [
-      { name: "Alperen", avatar: "🦊", color: "#7853df" },
-      { name: "Eşim", avatar: "🐼", color: "#ed8551" },
+      { name: "A", avatar: "🦊", color: "#7853df" },
+      { name: "B", avatar: "🐼", color: "#ed8551" },
     ],
     split: 50,
     goal: 50,

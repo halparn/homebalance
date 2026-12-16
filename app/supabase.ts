@@ -97,6 +97,7 @@ export function connect(url: string, key: string) {
       .eq("version", version)
       .select("version")
       .maybeSingle();
+    if (error?.code === "42501") return new Response(null, { status: 403 });
     if (error) throw error;
     if (!data) return new Response(null, { status: 409 });
     const next = refs(state),

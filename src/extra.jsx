@@ -32,7 +32,6 @@ import {
   History,
   Split,
   Balance,
-  People,
 } from "./shared";
 import {
   badges,
@@ -113,13 +112,14 @@ export function Breakdown({ data, format }) {
   );
 }
 function Quick({ s, save, me }) {
-  const [who, W] = useState(me);
   return (
     <article>
       <h2>
         <Star /> {tr("Hızlı kayıt")}
       </h2>
-      <People s={s} value={who} onChange={W} />
+      <strong>
+        {s.people[me].avatar} {s.people[me].name}
+      </strong>
       <div className="pair quick">
         {s.jobs
           .filter((j) => j.fav)
@@ -136,7 +136,7 @@ function Quick({ s, save, me }) {
                       type: "work",
                       id: id(),
                       note: "",
-                      who,
+                      who: me,
                       wait: 0,
                       personal: false,
                     },
@@ -540,7 +540,7 @@ function download(text, ext) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-function Backup({ cloud, s, save, toast }) {
+function Backup({ cloud, s, me, save, toast }) {
   function csv() {
     const keys = [
       "date",
@@ -610,12 +610,16 @@ function Backup({ cloud, s, save, toast }) {
             try {
               const state = JSON.parse(await file.text());
               validate(state);
+              state.people[1 - me] = s.people[1 - me];
+              const own = state.rows.filter((r) => r.who === me);
+              state.rows = [...own, ...s.rows.filter((r) => r.who !== me)];
+              validate(state);
               if (
                 confirm(
-                  state.rows.length +
+                  own.length +
                     " " +
                     tr(
-                      "kayıt ile mevcut tüm veriler değiştirilsin mi? Önce yedek alın.",
+                      "kayıt geri yüklensin mi? Profiliniz, kendi kayıtlarınız, ortak planlar ve ayarlar değişir.",
                     ),
                 )
               )
@@ -629,7 +633,7 @@ function Backup({ cloud, s, save, toast }) {
     </article>
   );
 }
-export function Settings({ cloud, s, save, toast }) {
+export function Settings({ cloud, s, me, save, toast }) {
   const [index, I] = useState(0);
   const st = stats(s.rows),
     awards = badges(s, today()),
@@ -652,11 +656,15 @@ export function Settings({ cloud, s, save, toast }) {
               return toast(tr("Bütçe tutarını kontrol edin."));
             save({
               ...s,
-              people: s.people.map((_, i) => ({
-                name: f["name" + i].trim(),
-                avatar: f["avatar" + i],
-                color: f["color" + i],
-              })),
+              people: s.people.map((p, i) =>
+                i !== me
+                  ? p
+                  : {
+                      name: f["name" + i].trim(),
+                      avatar: f["avatar" + i],
+                      color: f["color" + i],
+                    },
+              ),
               budget,
               goal: +f.goal,
               split: +f.split,
@@ -665,32 +673,38 @@ export function Settings({ cloud, s, save, toast }) {
           }}
         >
           <h2>{tr("Ev halkı")}</h2>
-          {s.people.map((p, i) => (
-            <section key={i}>
-              <Field
-                name={"name" + i}
-                label={tr("Kişi") + " " + (i + 1)}
-                maxLength={30}
-                required
-                defaultValue={p.name}
-              />
-              <div className="pair">
+          {s.people.map((p, i) =>
+            i !== me ? (
+              <small key={i}>
+                {p.avatar} {p.name}
+              </small>
+            ) : (
+              <section key={i}>
                 <Field
-                  label="Avatar"
+                  name={"name" + i}
+                  label={tr("Adım")}
+                  maxLength={30}
                   required
-                  name={"avatar" + i}
-                  maxLength={12}
-                  defaultValue={p.avatar}
+                  defaultValue={p.name}
                 />
-                <Field
-                  label={tr("Renk")}
-                  name={"color" + i}
-                  type="color"
-                  defaultValue={p.color}
-                />
-              </div>
-            </section>
-          ))}
+                <div className="pair">
+                  <Field
+                    label="Avatar"
+                    required
+                    name={"avatar" + i}
+                    maxLength={12}
+                    defaultValue={p.avatar}
+                  />
+                  <Field
+                    label={tr("Renk")}
+                    name={"color" + i}
+                    type="color"
+                    defaultValue={p.color}
+                  />
+                </div>
+              </section>
+            ),
+          )}
           <Field
             label={tr("Aylık bütçe (₺) · 0 ile kapat")}
             required
@@ -890,7 +904,7 @@ export function Settings({ cloud, s, save, toast }) {
           ))}
         </details>
       </article>
-      <Backup cloud={cloud} s={s} save={save} toast={toast} />
+      <Backup me={me} cloud={cloud} s={s} save={save} toast={toast} />
     </div>
   );
 }

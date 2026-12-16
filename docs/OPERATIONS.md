@@ -16,7 +16,7 @@ Next.js exports the mobile app for Vercel. Supabase provides Auth, PostgreSQL an
 
 ### Operator checklist
 
-1. Use a dedicated free Supabase project. Disable public signup and anonymous sign-ins. Apply [the migration](../supabase/migrations/001_household.sql) once on a new project. Never reset an existing database during a release.
+1. Use a dedicated free Supabase project. Disable public signup and anonymous sign-ins. Apply [the initial schema](../supabase/migrations/001_household.sql) and [member ownership](../supabase/migrations/002_member_ownership.sql) in order on a new project. Existing installations apply only the missing migration. Never reset an existing database during a release.
 2. Create the two email/password accounts in Auth. Bind the two verified user IDs in the administrative SQL console using the statement below. Neither account can grant membership. Replace the placeholders with UUIDs.
 
 ```sql
@@ -25,7 +25,7 @@ values ('<first-user-uuid>',0), ('<second-user-uuid>',1);
 ```
 
 3. Configure the Vercel project with the Next.js preset, Node 24 and the default build command. Provide only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (starting with `sb_publishable_`). No database password, service role or personal token belongs in the frontend. Deploy from the project root. Do not upload local data or environment files. Use a separate Supabase project for any preview that needs test data.
-4. After release, verify the URL from two phones. Each person uses their own email and password. In Safari use Share and Add to Home Screen. Before entering new records, import the local JSON backup once if migrating an existing household. Verify counts and a sample receipt. The import replaces all shared records and does not change Auth membership.
+4. After release, verify the URL from two phones. Each person uses their own email and password. In Safari use Share and Add to Home Screen. Complete any imports before entering new records. Verify counts and a sample receipt. An import replaces the signed-in member’s profile and entries plus shared settings and plans. The other member’s records and profile stay intact. To restore both sets of records, each member imports the same backup with the original slot mapping. Auth membership stays unchanged.
 
 Run `npm run build` to export to `out/`. A local build without configuration displays a setup message. `npm run test:cloud` builds with fake settings and runs Chrome against simulated HTTP responses. Rebuild with real settings before publishing. Run `sh tests/policies.sh` with PostgreSQL tools to test policies in a temporary cluster.
 

@@ -38,7 +38,6 @@ import {
 import {
   fmt,
   id,
-  People,
   Select,
   Field,
   Modal,
@@ -58,15 +57,16 @@ const post = (url, data) =>
 function Editor({ cloud, s, edit: r, save, close, me }) {
   const work = r.type === "work",
     transfer = r.type === "transfer";
-  const [who, W] = useState(r.who ?? me),
-    [personal, P] = useState(!!r.personal),
+  const who = r.who ?? me,
+    readOnly = who !== me;
+  const [personal, P] = useState(!!r.personal),
     [job, J] = useState(s.jobs.find((j) => j.name === r.name) || s.jobs[0]),
     [err, E] = useState("");
   const [busy, B] = useState(false),
     [beneficiary, F] = useState(r.beneficiary ?? "both");
   async function submit(e) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || readOnly) return;
     const f = Object.fromEntries(new FormData(e.target));
     const row = {
       id: r.id || id(),
@@ -128,13 +128,15 @@ function Editor({ cloud, s, edit: r, save, close, me }) {
   return (
     <form onSubmit={submit}>
       <h2>
-        {r.id
-          ? tr("Kaydı Düzenle")
-          : work
-            ? tr("Ev İşi Ekle")
-            : transfer
-              ? tr("Borç Ödemesi")
-              : tr("Harcama Ekle")}
+        {readOnly
+          ? tr("Kayıt ayrıntıları")
+          : r.id
+            ? tr("Kaydı Düzenle")
+            : work
+              ? tr("Ev İşi Ekle")
+              : transfer
+                ? tr("Borç Ödemesi")
+                : tr("Harcama Ekle")}
       </h2>
       <small>
         {work
@@ -143,176 +145,189 @@ function Editor({ cloud, s, edit: r, save, close, me }) {
             ? tr("Kim gönderdi?")
             : tr("Kim ödedi?")}
       </small>
-      <People s={s} value={who} onChange={W} />
-      {work ? (
-        <>
-          <Select
-            label={tr("Aktivite")}
-            list={s.jobs.map((j) => ({
-              value: j.name,
-              label: tr(j.cat) + " · " + tr(j.name),
-            }))}
-            value={job.name}
-            onChange={(e) => J(s.jobs.find((j) => j.name === e.target.value))}
-          />
-          <section key={job.name}>
-            <div className="pair">
-              <Field
-                label={tr("Aktif (dk)")}
-                required
-                type="number"
-                min="1"
-                max="1440"
-                name="minutes"
-                defaultValue={job.name === r.name ? r.minutes : job.minutes}
+      <strong>
+        {s.people[who].avatar} {s.people[who].name}
+      </strong>
+      {readOnly && (
+        <small>{tr("Bu kaydı yalnızca sahibi değiştirebilir.")}</small>
+      )}
+      <fieldset className="entry-fields" disabled={readOnly}>
+        {work ? (
+          <>
+            <Select
+              label={tr("Aktivite")}
+              list={s.jobs.map((j) => ({
+                value: j.name,
+                label: tr(j.cat) + " · " + tr(j.name),
+              }))}
+              value={job.name}
+              onChange={(e) => J(s.jobs.find((j) => j.name === e.target.value))}
+            />
+            <section key={job.name}>
+              <div className="pair">
+                <Field
+                  label={tr("Aktif (dk)")}
+                  required
+                  type="number"
+                  min="1"
+                  max="1440"
+                  name="minutes"
+                  defaultValue={job.name === r.name ? r.minutes : job.minutes}
+                />
+                <Field
+                  label={tr("Bekleme (dk)")}
+                  type="number"
+                  min="0"
+                  max="1440"
+                  name="wait"
+                  defaultValue={r.wait || 0}
+                />
+              </div>
+              <Select
+                label={tr("Efor")}
+                name="factor"
+                list={effort.map((v, i) => ({
+                  value: v,
+                  label: tr(labels[i]) + " × " + num(v),
+                }))}
+                defaultValue={job.name === r.name ? r.factor : job.factor}
               />
+            </section>
+          </>
+        ) : (
+          <>
+            <Field
+              label={tr("Tutar (₺)")}
+              inputMode="decimal"
+              required
+              name="amount"
+              placeholder={language === "en" ? "0.00" : "0,00"}
+              defaultValue={r.amount ? r.amount / 100 : ""}
+            />
+            {transfer ? (
+              <small>
+                {tr("Alıcı:")} {s.people[1 - who].name}{" "}
+                {tr("· Harcama toplamını etkilemez.")}
+              </small>
+            ) : (
+              <Select
+                name="cat"
+                label={tr("Kategori")}
+                list={s.categories.map((value) => ({
+                  label: tr(value),
+                  value,
+                }))}
+                defaultValue={r.cat || "Market"}
+              />
+            )}
+          </>
+        )}
+        {!transfer && (
+          <Select
+            label={tr("Kimin için?")}
+            value={personal ? "me" : beneficiary}
+            onChange={(e) => {
+              P(e.target.value === "me");
+              F(e.target.value === "me" ? "both" : e.target.value);
+            }}
+            list={[
+              { value: "both", label: tr("Ortak") },
+              ...(work
+                ? []
+                : s.people.map((p, i) => ({
+                    value: String(i),
+                    label: p.name + " " + tr("adına · %100"),
+                  }))),
+              { value: "me", label: tr("Kişisel · Hesaba katılmaz") },
+            ]}
+          />
+        )}
+        {!work && !transfer && (
+          <>
+            <div hidden={personal || beneficiary !== "both"}>
               <Field
-                label={tr("Bekleme (dk)")}
+                label={
+                  s.people[0].name + " " + tr("payı (%) · Kalan diğer kişiye")
+                }
+                name="split"
                 type="number"
                 min="0"
-                max="1440"
-                name="wait"
-                defaultValue={r.wait || 0}
+                max="100"
+                required
+                hidden={personal}
+                defaultValue={
+                  r.beneficiary && r.beneficiary !== "both"
+                    ? s.split
+                    : (r.split ?? s.split)
+                }
               />
             </div>
-            <Select
-              label={tr("Efor")}
-              name="factor"
-              list={effort.map((v, i) => ({
-                value: v,
-                label: tr(labels[i]) + " × " + num(v),
-              }))}
-              defaultValue={job.name === r.name ? r.factor : job.factor}
-            />
-          </section>
-        </>
-      ) : (
-        <>
-          <Field
-            label={tr("Tutar (₺)")}
-            inputMode="decimal"
-            required
-            name="amount"
-            placeholder={language === "en" ? "0.00" : "0,00"}
-            defaultValue={r.amount ? r.amount / 100 : ""}
-          />
-          {transfer ? (
-            <small>
-              {tr("Alıcı:")} {s.people[1 - who].name}{" "}
-              {tr("· Harcama toplamını etkilemez.")}
-            </small>
-          ) : (
-            <Select
-              name="cat"
-              label={tr("Kategori")}
-              list={s.categories.map((value) => ({ label: tr(value), value }))}
-              defaultValue={r.cat || "Market"}
-            />
-          )}
-        </>
-      )}
-      {!transfer && (
-        <Select
-          label={tr("Kimin için?")}
-          value={personal ? "me" : beneficiary}
-          onChange={(e) => {
-            P(e.target.value === "me");
-            F(e.target.value === "me" ? "both" : e.target.value);
-          }}
-          list={[
-            { value: "both", label: tr("Ortak") },
-            ...(work
-              ? []
-              : s.people.map((p, i) => ({
-                  value: String(i),
-                  label: p.name + " " + tr("adına · %100"),
-                }))),
-            { value: "me", label: tr("Kişisel · Hesaba katılmaz") },
-          ]}
-        />
-      )}
-      {!work && !transfer && (
-        <>
-          <div hidden={personal || beneficiary !== "both"}>
-            <Field
-              label={
-                s.people[0].name + " " + tr("payı (%) · Kalan diğer kişiye")
-              }
-              name="split"
-              type="number"
-              min="0"
-              max="100"
-              required
-              hidden={personal}
-              defaultValue={
-                r.beneficiary && r.beneficiary !== "both"
-                  ? s.split
-                  : (r.split ?? s.split)
-              }
-            />
-          </div>
-          <details>
-            <summary>
-              {tr("Fiş veya fatura · En fazla 2 MB")}{" "}
-              {r.receiptRef ? tr("· 1 ek") : ""}
-            </summary>
-            {r.receiptRef && (
-              <>
-                {cloud ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      cloud
-                        .receipt(r.receiptRef)
-                        .catch(() => E(tr("Ek indirilemedi.")))
-                    }
-                  >
-                    {tr("Eki indir")}
-                  </button>
-                ) : (
-                  <a download href={"/api/receipt/" + r.receiptRef}>
-                    {tr("Eki indir")}
-                  </a>
+            {!readOnly && (
+              <details>
+                <summary>
+                  {tr("Fiş veya fatura · En fazla 2 MB")}{" "}
+                  {r.receiptRef ? tr("· 1 ek") : ""}
+                </summary>
+                {r.receiptRef && (
+                  <>
+                    <label>
+                      <input type="checkbox" name="remove" /> {tr("Eki kaldır")}
+                    </label>
+                  </>
                 )}
-                <label>
-                  <input type="checkbox" name="remove" /> {tr("Eki kaldır")}
-                </label>
-              </>
+                <input
+                  type="file"
+                  name="file"
+                  accept="image/png,image/jpeg,image/webp,application/pdf"
+                />
+              </details>
             )}
-            <input
-              type="file"
-              name="file"
-              accept="image/png,image/jpeg,image/webp,application/pdf"
-            />
-          </details>
-        </>
-      )}
-      {!work && !transfer && !r.id && (
-        <Select
-          name="repeat"
-          label={tr("Sonraki ödeme hatırlatması")}
-          list={repeats.map((label, value) => ({ label: tr(label), value }))}
+          </>
+        )}
+        {!work && !transfer && !r.id && (
+          <Select
+            name="repeat"
+            label={tr("Sonraki ödeme hatırlatması")}
+            list={repeats.map((label, value) => ({ label: tr(label), value }))}
+          />
+        )}
+        <Field
+          label={tr("Tarih")}
+          type="date"
+          required
+          name="date"
+          max={today()}
+          defaultValue={r.date || today()}
         />
-      )}
-      <Field
-        label={tr("Tarih")}
-        type="date"
-        required
-        name="date"
-        max={today()}
-        defaultValue={r.date || today()}
-      />
-      <Field
-        label={tr("Açıklama")}
-        name="note"
-        maxLength="500"
-        defaultValue={r.note}
-      />
+        <Field
+          label={tr("Açıklama")}
+          name="note"
+          maxLength="500"
+          defaultValue={r.note}
+        />
+      </fieldset>
+      {r.receiptRef &&
+        (cloud ? (
+          <button
+            type="button"
+            onClick={() =>
+              cloud.receipt(r.receiptRef).catch(() => E(tr("Ek indirilemedi.")))
+            }
+          >
+            {tr("Eki indir")}
+          </button>
+        ) : (
+          <a download href={"/api/receipt/" + r.receiptRef}>
+            {tr("Eki indir")}
+          </a>
+        ))}
       {err && <small>{err}</small>}
-      <button className="primary" disabled={busy}>
-        {tr("Kaydet")}
-      </button>
-      {r.id && (
+      {!readOnly && (
+        <button className="primary" disabled={busy}>
+          {tr("Kaydet")}
+        </button>
+      )}
+      {!readOnly && r.id && (
         <button
           type="button"
           className="danger"
@@ -497,9 +512,13 @@ export default function App({ cloud }) {
       }
       if (!res.ok) {
         toast(
-          res.status === 413
-            ? tr("Depolama sınırı aşıldı.")
-            : tr("Kaydedilemedi. Alanları kontrol edin."),
+          res.status === 403
+            ? tr(
+                "Yalnızca kendi profilinizi ve kayıtlarınızı değiştirebilirsiniz.",
+              )
+            : res.status === 413
+              ? tr("Depolama sınırı aşıldı.")
+              : tr("Kaydedilemedi. Alanları kontrol edin."),
         );
         return false;
       }

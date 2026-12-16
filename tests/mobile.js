@@ -54,6 +54,14 @@ try {
   await page.getByText("67,5 puan", { exact: true }).first().waitFor();
   const other = await login(1);
   await other.getByText("67,5 puan", { exact: true }).first().waitFor();
+  await other.locator(".history").last().click();
+  await other.getByText("Kayıt ayrıntıları").waitFor();
+  assert.ok(await other.locator("dialog input[name=amount]").isDisabled());
+  assert.equal(
+    await other.getByRole("button", { name: "Sil", exact: true }).count(),
+    0,
+  );
+  await other.getByRole("button", { name: "Kapat", exact: true }).click();
   await click("Profil");
   await click("English");
   await click("Home");
@@ -136,7 +144,8 @@ try {
   await page.locator("input[type=file]").setInputFiles(file);
   assert.equal((await restored).status(), 200);
   await page.getByText("Kaydedildi", { exact: true }).first().waitFor();
-  await page.locator('input[name="name1"]').fill("Deniz");
+  assert.equal(await page.locator('input[name="name1"]').count(), 0);
+  await page.locator('input[name="name0"]').fill("Deniz");
   await click("Profili kaydet");
   await click("Koyu tema");
   await click("Ana Sayfa");
