@@ -1,0 +1,47 @@
+name: Verify
+on:
+  push:
+    branches: [dev, master]
+  pull_request:
+    branches: [dev, master]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Check commit subjects and pull request title
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/conventional.mjs --ci
+      - run: npm ci
+      - run: npm run check
+      - run: npm run check:secrets
+      - run: npm test
+      - name: Verify PostgreSQL access policies
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          sh tests/policies.sh
+      - run: npm run test:mobile
+      - name: Build Next.js and test the simulated cloud API
+        run: npm run test:cloud

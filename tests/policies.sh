@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-tmp=$(mktemp -d /private/tmp/household-db.XXXXXX)
+tmp=$(mktemp -d /tmp/household-db.XXXXXX)
 initdb -D "$tmp/db" -A trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$tmp/db" -o "-k $tmp -c listen_addresses=''" -l "$tmp/db.log" -w start
 trap 'pg_ctl -D "$tmp/db" -m fast -w stop' EXIT
