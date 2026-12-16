@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test Engineer"
+  short_description: "Reproduce failures and add focused regression coverage"
+  default_prompt: "Use $test-engineer to test a missed monthly task across February."

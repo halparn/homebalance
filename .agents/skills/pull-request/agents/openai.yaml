@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pull Request"
+  short_description: "Prepare a conventional PR with verified review evidence"
+  default_prompt: "Use $pull-request to draft a dev to master PR without publishing it."

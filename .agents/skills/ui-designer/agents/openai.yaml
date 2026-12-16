@@ -1,0 +1,4 @@
+interface:
+  display_name: "UI Designer"
+  short_description: "Refine mobile layouts, visual hierarchy and accessibility"
+  default_prompt: "Use $ui-designer to improve the quick log layout for long activity names."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Release Manager"
+  short_description: "Assess release readiness and prepare recovery steps"
+  default_prompt: "Use $release-manager to assess release readiness without deploying."

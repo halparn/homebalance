@@ -1,0 +1,4 @@
+interface:
+  display_name: "Household Ledger"
+  short_description: "Verify expense splits, transfers and settlement invariants"
+  default_prompt: "Use $homebalance-ledger to check that an odd-kuruş split settles without increasing spending."

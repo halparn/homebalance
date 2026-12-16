@@ -35,6 +35,10 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000). On a fresh install, the server gen
 
 The React UI runs in two modes. The local build uses Vite and Node.js with SQLite. The managed build uses Next.js static export with Supabase Auth, PostgreSQL and Storage. They share the same domain logic and use separate data stores. The app needs a connection to its backend.
 
+## Engineering handbook
+
+[Follow a balance calculation](docs/README.md#a-worked-example) from product rule to test, or use the [verification map](docs/engineering/verification.md) to find the checks for a specific change. The [Codex guide](docs/engineering/codex.md) explains directory rules and includes example requests for ledger, access and mobile reviews.
+
 ## Verification
 
 | Command                 | Checks                                                                                     |

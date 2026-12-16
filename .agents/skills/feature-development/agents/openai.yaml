@@ -1,0 +1,4 @@
+interface:
+  display_name: "Feature Development"
+  short_description: "Deliver a tested feature across the affected app layers"
+  default_prompt: "Use $feature-development to add a category filter to the expense list."
