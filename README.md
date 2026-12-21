@@ -30,6 +30,7 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000). On a fresh install, the server gen
 | Integer currency     | Splits allocate every kuruş, including the remainder on odd totals.                                                              | [Ledger calculations](src/model.js)                          |
 | Versioned writes     | If two devices edit the same version, the second write is rejected. The client refreshes and asks the user to retry.             | [Cloud adapter](app/supabase.ts)                             |
 | Household access     | Two account IDs share a ledger. Row-level policies guard the data and private receipts.                                          | [PostgreSQL policies](supabase/migrations/001_household.sql) |
+| Task notifications   | Managed users can opt in per device to receive alerts for newly assigned chores.                                                 | [Push setup](docs/OPERATIONS.md#task-assignment-push)        |
 | Recurring chores     | Completing a task records active minutes once per occurrence. Monthly schedules preserve the intended day across shorter months. | [Recurrence tests](tests/features.test.js)                   |
 | Derived achievements | Editing history recalculates streaks, badges and the monthly recap.                                                              | [Reward rules](src/rewards.js)                               |
 

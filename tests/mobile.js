@@ -152,6 +152,50 @@ try {
   await page.getByText(/Deniz/).first().waitFor();
   await page.locator(".quick button").first().click();
   await page.locator(".history").nth(2).waitFor();
+  await other.reload();
+  const tapOther = (name) =>
+    other.getByRole("button", { name, exact: true }).first().click();
+  await tapOther("Harcamalar");
+  await tapOther("Sabit gider ekle");
+  await other
+    .locator("dialog input[name=name]")
+    .fill("Household subscription with a long name");
+  await other.locator("dialog input[name=amount]").fill("42,25");
+  await tapOther("Kaydet");
+  await other.locator(".fixed-bill").waitFor();
+  assert.ok(
+    await other.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.reload();
+  await page.locator(".hero h1").filter({ hasText: "42,25" }).waitFor();
+  await click("Profil");
+  await click("English");
+  await click("Expenses");
+  await click("Edit");
+  assert.equal(await field("amount").inputValue(), "42.25");
+  await field("amount").fill("42.25");
+  await click("Save");
+  await page.locator("dialog").waitFor({ state: "hidden" });
+  await click("I paid");
+  await page
+    .locator(".fixed-bill")
+    .getByText(/Paid · Deniz/)
+    .waitFor();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await click("Home");
+  await page.locator(".hero h1").filter({ hasText: "42.25" }).waitFor();
+  await click("Expenses");
+  await click("Edit");
+  await click("Remove fixed expense");
+  await page.locator(".fixed-bill").waitFor({ state: "hidden" });
+  await click("Home");
+  await page.locator(".hero h1").filter({ hasText: "42.25" }).waitFor();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: tmpdir() + "/house-wide.png" });
   assert.deepEqual(errors, []);

@@ -71,6 +71,7 @@ export function initial() {
     ),
     rows: [],
     tasks: [],
+    fixed: [],
   };
 }
 export function stats(rows) {
@@ -161,6 +162,23 @@ export function validate(s) {
     new Set(s.jobs.map((j) => j.name)).size === s.jobs.length &&
       new Set(s.categories).size === s.categories.length,
   );
+  const validMonth = (m) => typeof m === "string" && validDate(m + "-01");
+  check(s.fixed === undefined || Array.isArray(s.fixed));
+  const ends = new Map();
+  for (const b of s.fixed ?? []) {
+    check(
+      str(b.id) &&
+        /^[a-zA-Z0-9-]{1,80}$/.test(b.id) &&
+        str(b.name) &&
+        str(b.cat) &&
+        int(b.amount, 1, 99999999999) &&
+        int(b.split) &&
+        validMonth(b.start) &&
+        (b.end === undefined || (validMonth(b.end) && b.start < b.end)),
+    );
+    check(!ends.has(b.id) || ends.get(b.id) <= b.start);
+    ends.set(b.id, b.end);
+  }
   const ids = new Set();
   check(
     Array.isArray(s.rows) && Array.isArray(s.tasks) && s.rows.length <= 50000,
@@ -177,6 +195,13 @@ export function validate(s) {
         r.note.length <= 500,
     );
     ids.add(r.id);
+    if (r.id.startsWith("fixed:"))
+      check(
+        !tasks.has(r) &&
+          r.type === "expense" &&
+          !r.personal &&
+          r.id.endsWith("@" + r.date.slice(0, 7)),
+      );
     if (tasks.has(r)) {
       checkTask(r, check);
       continue;
@@ -269,4 +294,44 @@ export function complete(s, t) {
     rows: [{ ...r, id: key, date: today() }, ...s.rows],
     tasks: s.tasks.map((x) => (x.id === t.id ? advance(current) : x)),
   };
+}
+
+// Each revision covers [start, end). Payments keep their own snapshot.
+export function fixedMonth(s, m) {
+  const records = new Map(s.rows.map((r) => [r.id, r]));
+  const bills = (s.fixed ?? [])
+    .filter((b) => b.start <= m && (!b.end || m < b.end))
+    .map((b) => {
+      const key = "fixed:" + b.id + "@" + m;
+      return { ...b, key, payment: records.get(key) };
+    });
+  const pending = bills.reduce((sum, b) => sum + (b.payment ? 0 : b.amount), 0);
+  return { bills, pending };
+}
+
+export function reviseFixed(s, m, id, values) {
+  const fixed = (s.fixed ?? []).flatMap((b) => {
+    if (b.id !== id || b.end) return [b];
+    return b.start === m ? [] : [{ ...b, end: m }];
+  });
+  if (values) fixed.push({ ...values, id, start: m });
+  return { ...s, fixed };
+}
+
+export function payFixed(s, m, id, who) {
+  const bill = fixedMonth(s, m).bills.find((b) => b.id === id);
+  if (!bill || bill.payment || m > today().slice(0, 7)) return null;
+  const { amount, split, cat, name, key } = bill;
+  const row = {
+    id: key,
+    type: "expense",
+    who,
+    amount,
+    split,
+    cat,
+    note: name,
+    personal: false,
+    date: today().startsWith(m) ? today() : m + "-01",
+  };
+  return { ...s, rows: [row, ...s.rows] };
 }

@@ -16,3 +16,11 @@
 **Trade-off.** Unrelated edits can conflict and the whole snapshot travels on writes. A separate receipt store keeps file contents out of normal reads. Cloud uploads can outlive a rejected write because storage and database updates are separate.
 
 **Revisit when** concurrent edits regularly need retries or snapshot transfer time affects mobile use. Measure conflict frequency and payload sizes using synthetic workloads before splitting collections. Preserve the one-occurrence rule for [scheduled work](PROJECT.md#labor-and-scheduling).
+
+## Monthly fixed expenses
+
+Store effective months and amounts in the shared snapshot. Derive unpaid bills when a month is viewed, including months when nobody opened the app. A confirmed expense uses the bill ID and month as its unique key. This keeps historical terms available without a scheduled writer and lets either member pay. The monthly budget includes unpaid costs while the ledger only settles recorded payments.
+
+## Task push delivery
+
+The database compares assignment slots on committed household updates and creates one event per recipient device. A webhook sends only the event reference and metadata. The sender consumes the event once, so webhook replays cannot duplicate a notification. A transient delivery failure can lose the alert. The planner remains authoritative. Device subscriptions stay outside shared snapshots and exports.

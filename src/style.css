@@ -722,3 +722,15 @@ dialog[open] {
 .login .language button[aria-pressed="false"]:hover {
   background: #ffffff25;
 }
+
+.fixed-bill {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.fixed-bill .pair {
+  margin-top: 8px;
+}
+.fixed-bill b {
+  flex-shrink: 0;
+}

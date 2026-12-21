@@ -47,3 +47,15 @@ To verify the optional local container in isolation:
 docker build -t household:local-check .
 docker run --rm -i --network none household:local-check node --input-type=commonjs < tests/container.cjs
 ```
+
+## Task assignment push
+
+For an approved managed release, apply [003_task_push.sql](../supabase/migrations/003_task_push.sql) after member ownership. The local SQLite app keeps its in-app bell. Push requires HTTPS and a supported browser.
+
+1. Apply [004_push_delivery.sql](../supabase/migrations/004_push_delivery.sql) on a Supabase project with Vault. It enables pg_net and adds a trigger that sends the event ID after commit. Keep Vault, the private schema and pg_net queues restricted to administrators.
+2. Deploy [task-push](../supabase/functions/task-push/index.ts) using [the function configuration](../supabase/config.toml). The function uses the platform-provided Supabase URL and service role key. Its first GET generates the VAPID pair and initializes the webhook secret in Vault through a service-only RPC. Keep the Vault entry stable across releases.
+3. Call GET on the project's `/functions/v1/task-push` URL to initialize delivery. Verify that only the public key is returned. POST requires the private webhook header. Do not add a second webhook.
+4. Verify the function and webhook with synthetic members before enabling the managed client. Open Profile on the recipient device and enable task notifications. On iOS 16.4 or newer launch from the Home Screen. Close the app and assign a chore from the other account. Check for one generic notification, tap through to the task and confirm that disabling notifications stops delivery. Check self-assignment, rotation, a denied permission request and sign-out.
+5. Inspect webhook response status and event age when troubleshooting. Events are consumed before sending. A failed send has no automatic retry. Expired subscriptions returning 404 or 410 are removed. An event older than an hour is discarded on invocation. Keep the in-app planner available during outages. To pause delivery disable the webhook and the assignment trigger together. Preserve device rows and household data.
+
+Run `deno check index.ts delivery_test.ts` and `deno test --allow-env delivery_test.ts` inside `supabase/functions/task-push` to exercise request generation without sending to a device.

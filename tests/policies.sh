@@ -4,7 +4,9 @@ tmp=$(mktemp -d /tmp/household-db.XXXXXX)
 initdb -D "$tmp/db" -A trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$tmp/db" -o "-k $tmp -c listen_addresses=''" -l "$tmp/db.log" -w start
 trap 'pg_ctl -D "$tmp/db" -m fast -w stop' EXIT
-psql -X -q -v ON_ERROR_STOP=1 -h "$tmp" -d postgres <<'SQL'
+sed '/^create extension if not exists pg_net;/d' supabase/migrations/004_push_delivery.sql > "$tmp/delivery.sql"
+psql -v delivery="$tmp/delivery.sql" -X -q -v ON_ERROR_STOP=1 -h "$tmp" -d postgres <<'SQL'
+create role service_role bypassrls;
 create role anon;
 create role authenticated;
 create schema auth;
@@ -20,12 +22,33 @@ grant usage on schema storage,auth to authenticated;
 grant select,insert,delete on storage.objects to authenticated;
 \i supabase/migrations/001_household.sql
 \i supabase/migrations/002_member_ownership.sql
+\i supabase/migrations/003_task_push.sql
+create schema vault;
+create schema net;
+create table vault.decrypted_secrets(decrypted_secret text,name text unique);
+create function vault.create_secret(text,text) returns void language sql as $$
+insert into vault.decrypted_secrets values ($1,$2)
+$$;
+create table net.requests(body jsonb);
+create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds integer)
+returns void language sql as $$ insert into net.requests values($3) $$;
+\i :delivery
+set role service_role;
+do $$ begin
+ assert public.task_push_config('{"url":"https://example.test"}')->>'url'='https://example.test';
+end $$;
+reset role;
 insert into auth.users select md5(i::text)::uuid from generate_series(1,3) i;
 insert into public.household_members select md5(i::text)::uuid,i-1 from generate_series(1,2) i;
 set role authenticated;
 do $$
 begin
  perform set_config('test.uid',md5('1'),true);
+ begin
+ perform public.task_push_config();
+ raise exception 'Unauthorized sender access';
+ exception when insufficient_privilege then null;
+ end;
  assert (select slot from public.household_members)=0;
  update public.household set state='{"v":1,"people":[{},{"name":"B","avatar":"🐼","color":"#ed8551"}],"tasks":[],"jobs":[],"rows":[{"id":"a","who":0}],"categories":[]}',version=1 where version=0;
  assert found;
@@ -81,6 +104,45 @@ begin
  perform set_config('test.uid',md5('1'),true);
  update public.household set version=3, state=jsonb_set(state,'{rows,0,note}','"updated"');
  assert found;
+end $$;
+do $$
+begin
+ perform set_config('test.uid',md5('1'),true);
+ insert into public.push_devices(endpoint,p256dh,auth,lang)
+ values ('https://example.test/a',repeat('a',87),repeat('a',22),'tr');
+ perform set_config('test.uid',md5('2'),true);
+ assert (select count(*)=0 from public.push_devices);
+ delete from public.push_devices;
+ assert not found;
+ insert into public.push_devices(endpoint,p256dh,auth,lang)
+ values ('https://example.test/b',repeat('b',87),repeat('b',22),'en');
+ update public.household set version=4, state=state ||
+ '{"tasks":[{"id":"a","type":"work","who":0,"done":false},{"id":"b","type":"work","who":1,"done":false}]}';
+ update public.household set version=5,state=jsonb_set(state,'{tasks,0,note}','"updated"');
+ update public.household set version=5,state=state where version=4;
+ assert not found;
+ begin
+ perform 1 from public.task_push_events;
+ raise exception 'Event leak';
+ exception when insufficient_privilege then null;
+ end;
+ perform set_config('test.uid',md5('3'),true);
+ begin
+ insert into public.push_devices(endpoint,p256dh,auth,lang)
+ values ('https://example.test/c',repeat('c',87),repeat('c',22),'en');
+ raise exception 'Unauthorized subscription';
+ exception when insufficient_privilege then null;
+ end;
+end $$;
+set role service_role;
+do $$
+begin
+ assert (select count(*)=1 from public.task_push_events);
+ assert (select task_id='a' and user_id=md5('1')::uuid from public.task_push_events e join public.push_devices d on d.id=e.device_id);
+end $$;
+reset role;
+do $$ begin
+ assert (select count(*)=1 from net.requests);
 end $$;
 SQL
 echo 'PostgreSQL policy tests passed'

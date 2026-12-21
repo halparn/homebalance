@@ -34,7 +34,7 @@ function pending(s) {
 function Item({ t, s, save, me }) {
   const due = t.date <= today();
   return (
-    <div className="line">
+    <div className="line" id={"assignment-" + t.id}>
       <span>{s.people[t.who].avatar}</span>
       <div className="grow">
         {tr(t.name || t.cat)} ·{" "}
