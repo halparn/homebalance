@@ -26,9 +26,14 @@ async function config() {
 
 Deno.serve(async (req) => {
   try {
-    if (req.method !== "GET" && !req.headers.has("x-push-secret"))
+    const token = req.headers.get("x-push-token");
+    const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+    if (
+      req.method !== "GET" &&
+      (req.method !== "POST" || !token || !uuid.test(token))
+    )
       return new Response(null, { status: 403 });
-    const { vapid: vapidDetails, secret } = await config();
+    const { vapid: vapidDetails } = await config();
     if (req.method === "GET")
       return Response.json(
         { key: vapidDetails.publicKey },
@@ -40,24 +45,20 @@ Deno.serve(async (req) => {
         },
       );
 
-    if (
-      req.method !== "POST" ||
-      !secret ||
-      req.headers.get("x-push-secret") !== secret
-    )
-      return new Response(null, { status: 403 });
     const { record } = await req.json();
-    if (!record?.id || !Object.values(vapidDetails).every(Boolean))
-      throw Error();
+    if (typeof record?.id !== "string" || !uuid.test(record.id))
+      return new Response(null, { status: 400 });
     // Atomically consume only the server-generated event, even on webhook replay.
     const { data: event, error } = await db
       .from("task_push_events")
       .delete()
       .eq("id", record.id)
+      .eq("delivery_token", token)
       .select()
       .maybeSingle();
     if (error) throw error;
-    if (event && Date.now() - Date.parse(event.created_at) < 3600000) {
+    if (!event) return new Response(null, { status: 403 });
+    if (Date.now() - Date.parse(event.created_at) < 3600000) {
       const { data: device, error: lookup } = await db
         .from("push_devices")
         .select()
