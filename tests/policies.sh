@@ -5,7 +5,9 @@ initdb -D "$tmp/db" -A trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$tmp/db" -o "-k $tmp -c listen_addresses=''" -l "$tmp/db.log" -w start
 trap 'pg_ctl -D "$tmp/db" -m fast -w stop' EXIT
 sed '/^create extension if not exists pg_net;/d' supabase/migrations/004_push_delivery.sql > "$tmp/delivery.sql"
-psql -v delivery="$tmp/delivery.sql" -X -q -v ON_ERROR_STOP=1 -h "$tmp" -d postgres <<'SQL'
+sed '/^create extension if not exists pg_cron;/d; /^select cron.schedule/d' supabase/migrations/006_notifications.sql > "$tmp/notifications.sql"
+sed '/^select cron.schedule/d' supabase/migrations/007_category_limits.sql > "$tmp/limits.sql"
+psql -v limits="$tmp/limits.sql" -v notifications="$tmp/notifications.sql" -v delivery="$tmp/delivery.sql" -X -q -v ON_ERROR_STOP=1 -h "$tmp" -d postgres <<'SQL'
 create role service_role bypassrls;
 create role anon;
 create role authenticated;
@@ -34,6 +36,9 @@ create function net.http_post(url text,headers jsonb,body jsonb,timeout_millisec
 returns void language sql as $$ insert into net.requests values($3,$2) $$;
 \i :delivery
 \i supabase/migrations/005_event_authorization.sql
+\i :notifications
+\i :limits
+\i supabase/migrations/008_recurring_expenses.sql
 set role service_role;
 do $$ begin
  assert public.task_push_config('{"url":"https://example.test"}')->>'url'='https://example.test';
@@ -147,5 +152,6 @@ do $$ begin
  assert (select headers->>'x-push-token'=delivery_token::text and not headers ? 'x-push-secret'
  from net.requests join public.task_push_events on body#>>'{record,id}'=id::text);
 end $$;
+\i tests/notifications.sql
 SQL
 echo 'PostgreSQL policy tests passed'

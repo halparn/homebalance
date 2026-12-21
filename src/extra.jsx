@@ -1,5 +1,8 @@
+import { WorkReport } from "./work";
+import { ExpenseBars, Finance } from "./finance";
+import { builtins, categoryKey } from "./categories";
 import { PushSettings } from "./push";
-import { unit, tr, percent } from "./locale.js";
+import { unit, tr } from "./locale.js";
 import React, { useState } from "react";
 import {
   Star,
@@ -35,15 +38,7 @@ import {
   Split,
   Balance,
 } from "./shared";
-import {
-  badges,
-  level,
-  levels,
-  limits,
-  rules,
-  ranked,
-  change,
-} from "./rewards";
+import { badges, level, levels, limits, rules, change } from "./rewards";
 import { Planner, Review, Alerts } from "./planner";
 export function Addons({ celebrate }) {
   return celebrate ? (
@@ -198,7 +193,7 @@ export function Extra(ctx) {
   if (slot === "expense")
     return (
       <>
-        <Breakdown data={st.expenses} format={cash} />
+        <ExpenseBars s={s} m={m} open={ctx.open} />
         <article>
           <h2>{tr("Devreden bakiye dahil")}</h2>
           <Balance
@@ -211,7 +206,6 @@ export function Extra(ctx) {
             )}
           </small>
         </article>
-        <Planner {...ctx} expense />
       </>
     );
   if (slot === "work")
@@ -227,28 +221,10 @@ export function Extra(ctx) {
       {m === month(today(), 0) && <Quick {...ctx} />}
       <Planner {...ctx} compact />
       <Review {...ctx} />
-      <article>
-        <h2>
-          <Trophy /> {tr("Ayın rozetleri")}
-        </h2>
-        {s.people.map((p, i) => (
-          <div key={i}>
-            {p.avatar} {p.name}
-            <small>
-              {badges(s, today())
-                .filter((b) => b.date.startsWith(m) && b.who === i)
-                .map((b) => "🏅 " + tr(b.name))
-                .join(" · ") || tr("Henüz yeni rozet yok")}
-            </small>
-          </div>
-        ))}
-        <button className="active" onClick={() => go(3)}>
-          {tr("Grafikleri incele")} <ChevronRight />
-        </button>
-      </article>
-      {!!(st.total || st.minutes) && (
+      <MonthBadges s={s} m={m} go={go} />
+      {!!(st.total || st.minutes || ctx.fixed.pending) && (
         <>
-          <Breakdown data={st.expenses} format={cash} />
+          <ExpenseBars s={s} m={m} open={ctx.open} />
           <Breakdown data={st.labor} format={time} />
           <Trend mode={2} rows={rows.filter((r) => !r.personal)} />
         </>
@@ -256,6 +232,32 @@ export function Extra(ctx) {
     </>
   );
 }
+function MonthBadges({ s, m, go }) {
+  return (
+    <article>
+      <h2>
+        <Trophy /> {tr("Ayın rozetleri")}
+      </h2>
+      {s.people.map((p, i) => (
+        <div key={i}>
+          {p.avatar} {p.name}
+          <small>
+            {badges(s, today())
+              .filter((b) => b.date.startsWith(m) && b.who === i)
+              .map((b) => "🏅 " + tr(b.name))
+              .join(" · ") || tr("Henüz yeni rozet yok")}
+          </small>
+        </div>
+      ))}
+      {go && (
+        <button className="active" onClick={() => go(3)}>
+          {tr("Grafikleri incele")} <ChevronRight />
+        </button>
+      )}
+    </article>
+  );
+}
+
 function Timeline({ s, open }) {
   const [date, D] = useState(""),
     [who, W] = useState(""),
@@ -269,7 +271,7 @@ function Timeline({ s, open }) {
       (!who || r.who === +who) &&
       (!type || r.type === type) &&
       (!date || r.date === date) &&
-      (!cat || r.cat === cat),
+      (!cat || categoryKey(r.cat) === cat),
   );
   const [limit, L] = useState(40);
   return (
@@ -308,9 +310,9 @@ function Timeline({ s, open }) {
           label={tr("Kategori")}
           list={[
             { value: "", label: tr("Tümü") },
-            ...[...new Set(rows.map((r) => r.cat).filter(Boolean))].map(
-              (value) => ({ value, label: tr(value) }),
-            ),
+            ...[
+              ...new Set(rows.map((r) => categoryKey(r.cat)).filter(Boolean)),
+            ].map((value) => ({ value, label: tr(value) })),
           ]}
           onChange={(e) => C(e.target.value)}
         />
@@ -375,9 +377,10 @@ function Trend({ rows, mode }) {
     </article>
   );
 }
-export function Insights({ s, open }) {
+export function Insights({ s, open, save, m, toast, tab, setTab }) {
   const [mode, M] = useState(2),
-    [date, D] = useState(today());
+    [date, D] = useState(m === today().slice(0, 7) ? today() : m + "-01");
+  const [trendEnd, setTrendEnd] = useState(null);
   const [start, end] = ranges(mode, date, s.rows);
   const rows = s.rows
       .filter((r) => !r.personal && r.date >= start && r.date <= end)
@@ -401,142 +404,163 @@ export function Insights({ s, open }) {
   let balance = stats(s.rows.filter((r) => r.date < start)).net;
   return (
     <>
-      <article className="pair">
-        <Select
-          label={tr("Dönem")}
-          list={[
-            tr("Günlük"),
-            tr("Haftalık"),
-            tr("Aylık"),
-            tr("Yıllık"),
-            tr("Tüm zamanlar"),
-          ].map((label, value) => ({ label, value }))}
-          value={mode}
-          onChange={(e) => M(+e.target.value)}
-        />
-        <Field
-          label={tr("Referans tarihi")}
-          type="date"
-          value={date}
-          max={today()}
-          disabled={mode === 4}
-          onChange={(e) => {
-            if (e.target.value && e.target.value <= today()) D(e.target.value);
-          }}
-        />
-      </article>
-      <div className="grid">
-        <article>
-          <h2>
-            {tr("Ödemeler")} <b>{cash(st.total)}</b>
-          </h2>
-          <Split s={s} st={st} />
-          <Balance s={s} st={st} />
-          <small>
-            {tr("Aylık ortalama")} {cash(Math.round(st.total / months))} ·{" "}
-            {months} {unit("ay", months)}
-          </small>
-          {s.people.map((p, i) => (
-            <small key={i}>
-              {p.name} · {st.paid[i] >= st.due[i] ? tr("Fazla") : tr("Eksik")}{" "}
-              {cash(Math.abs(st.paid[i] - st.due[i]))} {tr("· Gönderilen")}{" "}
-              {cash(st.sent[i])}
-            </small>
-          ))}
-        </article>
-        <article>
-          <h2>
-            {tr("Emek")} <b>{time(st.minutes)}</b>
-          </h2>
-          <Split s={s} st={st} work />
-          <small>
-            {works.length} {unit("iş ·", works.length)} {num(st.points)}{" "}
-            {tr("puan · Hedef")} {percent(s.goal)} / {percent(100 - s.goal)}
-          </small>
-          <small>
-            {tr("Fiziksel")} {time(st.minutes - st.mental)} {tr("· Zihinsel")}{" "}
-            {time(st.mental)} {tr("· Bekleme")}{" "}
-            {time(works.reduce((n, r) => n + r.wait, 0))}
-          </small>
-          <small>
-            {tr("Günlük")} {num(st.minutes / days)} {tr("dk · Haftalık")}{" "}
-            {num((st.minutes * 7) / days)} {tr("dk")}
-          </small>
-        </article>
-        <Trend rows={rows} mode={mode} />
-        <Breakdown data={st.expenses} format={cash} />
-        <Breakdown data={st.labor} format={time} />
-        <article>
-          <h2>{tr("Sık işler")}</h2>
-          {ranked(works, (r) => r.name)
-            .slice(0, 5)
-            .map(([k, n]) => (
-              <div className="line" key={k}>
-                <span className="grow">{tr(k)}</span>
-                {n} {unit("kez", n)}
-              </div>
-            ))}
-          {s.people.map((p, i) => (
-            <small key={i}>
-              {p.name} · {st.count[i]} {unit("iş · Uzmanlık:", st.count[i])}{" "}
-              {tr(
-                ranked(
-                  works.filter((r) => r.who === i),
-                  (r) => r.cat,
-                )[0]?.[0] || "—",
-              )}
-            </small>
-          ))}
-        </article>
-        <article>
-          <h2>{fmt(date, { month: "long", year: "numeric" })}</h2>
-          <small>
-            {tr("Önceki aya göre harcama")}{" "}
-            {change(
-              budgetUsed,
-              prev.total + fixedMonth(s, month(date, -1)).pending,
-            )}{" "}
-            {tr("· Emek")} {change(current.minutes, prev.minutes)}
-          </small>
-          <b>
-            {tr("Bütçe:")} {cash(budgetUsed)} /{" "}
-            {s.budget ? cash(s.budget) : tr("Belirlenmedi")}
-          </b>
-          {!!s.budget && (
-            <>
-              <progress max={s.budget} value={budgetUsed} />
-              <small>
-                {budgetUsed > s.budget ? tr("Aşım") : tr("Kalan")}{" "}
-                {cash(Math.abs(s.budget - budgetUsed))}
-              </small>
-            </>
-          )}
-        </article>
-        <article>
-          <h2>{tr("Bakiye geçmişi")}</h2>
-          <small>{tr("Önceki dönemler dahil · Alacaklı")}</small>
-          <div className="scroll">
-            {rows
-              .filter((r) => r.type !== "work")
-              .map((r) => {
-                balance += stats([r]).net;
-                return (
-                  <small key={r.id}>
-                    {r.date} ·{" "}
-                    {balance
-                      ? s.people[Number(balance < 0)].name +
-                        " " +
-                        cash(Math.abs(balance))
-                      : tr("Dengede")}
-                  </small>
-                );
-              })}
-          </div>
-        </article>
-        <article>
-          <Timeline s={s} open={open} />
-        </article>
+      <div className="segments insight-tabs">
+        {["Genel", "Harcamalar", "Emek analizi"].map((label, i) => (
+          <button
+            key={label}
+            aria-pressed={tab === i}
+            onClick={() => {
+              setTrendEnd(null);
+              setTab(i);
+            }}
+          >
+            {tr(label)}
+          </button>
+        ))}
       </div>
+      {tab === 1 ? (
+        <Finance
+          s={s}
+          open={open}
+          save={save}
+          m={month(date, 0)}
+          select={(period) =>
+            D(period === today().slice(0, 7) ? today() : period + "-01")
+          }
+        />
+      ) : (
+        <>
+          <article className="pair">
+            <Select
+              label={tr("Dönem")}
+              list={[
+                tr("Günlük"),
+                tr("Haftalık"),
+                tr("Aylık"),
+                tr("Yıllık"),
+                tr("Tüm zamanlar"),
+              ].map((label, value) => ({ label, value }))}
+              value={mode}
+              onChange={(e) => {
+                setTrendEnd(null);
+                M(+e.target.value);
+              }}
+            />
+            <Field
+              label={tr("Referans tarihi")}
+              type="date"
+              value={date}
+              max={today()}
+              disabled={mode === 4}
+              onChange={(e) => {
+                setTrendEnd(null);
+                if (e.target.value && e.target.value <= today())
+                  D(e.target.value);
+              }}
+            />
+          </article>
+          <div className="grid">
+            {tab === 0 ? (
+              <>
+                {mode === 2 && (
+                  <Review
+                    rows={rows}
+                    s={s}
+                    m={month(date, 0)}
+                    st={st}
+                    toast={toast}
+                  />
+                )}
+                <article>
+                  <h2>
+                    {tr("Ödemeler")} <b>{cash(st.total)}</b>
+                  </h2>
+                  <Split s={s} st={st} />
+                  <Balance s={s} st={st} />
+                  <small>
+                    {tr("Aylık ortalama")} {cash(Math.round(st.total / months))}{" "}
+                    · {months} {unit("ay", months)}
+                  </small>
+                  {s.people.map((p, i) => (
+                    <small key={i}>
+                      {p.name} ·{" "}
+                      {st.paid[i] >= st.due[i] ? tr("Fazla") : tr("Eksik")}{" "}
+                      {cash(Math.abs(st.paid[i] - st.due[i]))}{" "}
+                      {tr("· Gönderilen")} {cash(st.sent[i])}
+                    </small>
+                  ))}
+                </article>
+                {mode === 2 && <MonthBadges s={s} m={month(date, 0)} />}
+                <Trend rows={rows} mode={mode} />
+                <article>
+                  <h2>{fmt(date, { month: "long", year: "numeric" })}</h2>
+                  <small>
+                    {tr("Önceki aya göre harcama")}{" "}
+                    {change(
+                      budgetUsed,
+                      prev.total + fixedMonth(s, month(date, -1)).pending,
+                    )}{" "}
+                    {tr("· Emek")} {change(current.minutes, prev.minutes)}
+                  </small>
+                  <b>
+                    {tr("Bütçe:")} {cash(budgetUsed)} /{" "}
+                    {s.budget ? cash(s.budget) : tr("Belirlenmedi")}
+                  </b>
+                  {!!s.budget && (
+                    <>
+                      <progress max={s.budget} value={budgetUsed} />
+                      <small>
+                        {budgetUsed > s.budget ? tr("Aşım") : tr("Kalan")}{" "}
+                        {cash(Math.abs(s.budget - budgetUsed))}
+                      </small>
+                    </>
+                  )}
+                </article>
+                <article>
+                  <h2>{tr("Bakiye geçmişi")}</h2>
+                  <small>{tr("Önceki dönemler dahil · Alacaklı")}</small>
+                  <div className="scroll">
+                    {rows
+                      .filter((r) => r.type !== "work")
+                      .map((r) => {
+                        balance += stats([r]).net;
+                        return (
+                          <small key={r.id}>
+                            {r.date} ·{" "}
+                            {balance
+                              ? s.people[Number(balance < 0)].name +
+                                " " +
+                                cash(Math.abs(balance))
+                              : tr("Dengede")}
+                          </small>
+                        );
+                      })}
+                  </div>
+                </article>
+                <article>
+                  <Timeline s={s} open={open} />
+                </article>
+              </>
+            ) : (
+              <WorkReport
+                s={s}
+                rows={works}
+                open={open}
+                days={days}
+                period={mode === 2 ? month(date, 0) : null}
+                trendEnd={trendEnd}
+                selectMonth={(key) => {
+                  setTrendEnd(trendEnd ?? month(date, 0));
+                  D(key === month(today(), 0) ? today() : key + "-01");
+                  document
+                    .querySelector(".labor-detail")
+                    ?.scrollIntoView({ block: "start" });
+                }}
+              />
+            )}
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -863,6 +887,13 @@ export function Settings({ cloud, s, me, save, toast }) {
           onSubmit={async (e) => {
             e.preventDefault();
             const form = e.target;
+            const category = categoryKey(form.category.value.trim());
+            if (
+              [...builtins, ...s.categories].some(
+                (cat) => categoryKey(cat) === category || tr(cat) === category,
+              )
+            )
+              return toast(tr("Kategori zaten var."));
             if (
               await save({
                 ...s,

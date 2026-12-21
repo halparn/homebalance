@@ -1,162 +1,198 @@
 import React, { useState } from "react";
-import { CalendarDays, Plus } from "lucide-react";
+import {
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  Plus,
+  Repeat2,
+} from "lucide-react";
 import { tr } from "./locale";
-import { cash, cents, payFixed, reviseFixed, today } from "./model";
-import { Field, Select, id } from "./shared";
+import { cash, cadences, today, month } from "./model";
+import { Field, Select, fmt } from "./shared";
+import { LegacyPayments } from "./planner";
 
-export function FixedExpenses({ s, m, fixed, open, save, me, st }) {
-  const current = m === today().slice(0, 7);
-  if (!current && !fixed.bills.length) return null;
+export function ScheduleFields({ plan, locked }) {
+  const [cadence, setCadence] = useState(plan?.cadence ?? "monthly");
+  const [due, setDue] = useState(plan?.dueDay ?? "");
   return (
-    <article>
-      <h2>
-        <CalendarDays />
-        {tr("Sabit giderler")}
-      </h2>
-      {fixed.bills.map((b) => (
-        <section className="fixed-bill" key={b.id}>
-          <div className="heading">
-            <strong>{b.name}</strong>
-            <b>{cash(b.payment?.amount ?? b.amount)}</b>
-          </div>
-          <small>
-            {tr(b.payment?.cat ?? b.cat)} ·{" "}
-            {b.payment
-              ? tr("Ödendi") + " · " + s.people[b.payment.who].name
-              : tr("Ödeme bekliyor")}
-          </small>
-          {b.payment &&
-            (b.amount !== b.payment.amount ||
-              b.name !== b.payment.note ||
-              b.cat !== b.payment.cat) && (
-              <small>
-                {tr("Aylık tutar")} · {tr(b.cat)} · {cash(b.amount)}
-              </small>
-            )}
-          <div className="pair">
-            {current && (
-              <button onClick={() => open({ type: "fixed", bill: b })}>
-                {tr("Düzenle")}
-              </button>
-            )}
-            {b.payment ? (
-              <button onClick={() => open(b.payment)}>
-                {tr("Kayıt ayrıntıları")}
-              </button>
-            ) : (
-              <button
-                className="active"
-                onClick={() => {
-                  if (
-                    confirm(
-                      b.name +
-                        " · " +
-                        cash(b.amount) +
-                        "\n" +
-                        tr("Ödeme sizin adınıza kaydedilsin mi?"),
-                    )
-                  ) {
-                    const next = payFixed(s, m, b.id, me);
-                    if (next) save(next);
-                  }
-                }}
-              >
-                {tr("Ben ödedim")}
-              </button>
-            )}
-          </div>
-        </section>
-      ))}
-      {fixed.pending > 0 && (
-        <>
-          <small>
-            {tr("Bekleyen sabit giderler")} · {cash(fixed.pending)}
-          </small>
-          <strong>
-            {tr("Aylık harcama")} · {cash(st.total + fixed.pending)}
-          </strong>
-        </>
+    <section className="schedule-fields">
+      <h3>
+        <Repeat2 />
+        {tr("Ödeme takvimi")}
+      </h3>
+      <Select
+        name="cadence"
+        label={tr("Tekrar sıklığı")}
+        value={cadence}
+        disabled={locked}
+        onChange={(e) => setCadence(e.target.value)}
+        list={Object.entries(cadences).map(([value, label]) => ({
+          value,
+          label: tr(label),
+        }))}
+      />
+      {locked && <input type="hidden" name="cadence" value={cadence} />}
+      {cadence === "monthly" ? (
+        <Field
+          label={tr("Ödeme günü (1–31, isteğe bağlı)")}
+          type="number"
+          min={1}
+          max={31}
+          name="dueDay"
+          value={due}
+          onChange={(e) => setDue(e.target.value)}
+        />
+      ) : (
+        <Field
+          label={tr("İlk ödeme tarihi")}
+          name="first"
+          type="date"
+          required
+          readOnly={locked}
+          defaultValue={plan?.first ?? today()}
+          min={plan?.first ? undefined : month(today(), 0) + "-01"}
+        />
       )}
-      {current && (
-        <button onClick={() => open({ type: "fixed" })}>
-          <Plus />
-          {tr("Sabit gider ekle")}
-        </button>
+      {(cadence !== "monthly" || due) && (
+        <Select
+          name="remind"
+          label={tr("Hatırlatma")}
+          defaultValue={plan?.remind ?? 0}
+          list={[
+            { value: 0, label: tr("Ödeme günü") },
+            { value: 1, label: tr("1 gün önce") },
+            { value: -1, label: tr("Kapalı") },
+          ]}
+        />
       )}
-      <small>
-        {tr(
-          "Sabit giderler her ay toplama eklenir. Ödeyen kişi kaydettiğinde bakiyeye yansır.",
-        )}
-      </small>
-    </article>
+      {locked && (
+        <small>
+          {tr("Bu ay ödeme yapıldığı için tekrar sıklığı korunur.")}
+        </small>
+      )}
+    </section>
   );
 }
 
-export function FixedEditor({ s, m, save, close, edit: { bill } }) {
-  const [error, setError] = useState("");
-  async function update(values) {
-    if (await save(reviseFixed(s, m, bill?.id ?? id(), values))) close();
-  }
+export function FixedExpenses({ s, m, fixed, open, save, me }) {
+  const current = m === today().slice(0, 7);
+  const { bills, plans, pending } = fixed;
+  const paid = bills.filter((b) => b.payment).length;
+  const dormant = plans.filter((p) => !bills.some((b) => b.id === p.id));
+  if (!current && !bills.length) return null;
+  const edit = (plan) =>
+    open({
+      type: "expense",
+      planning: true,
+      plan,
+      amount: plan.amount,
+      split: plan.split,
+      cat: plan.cat,
+      expenseKind: plan.expenseKind ?? "fixed",
+    });
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        const f = Object.fromEntries(new FormData(e.currentTarget));
-        const amount = cents(f.amount);
-        if (!amount)
-          return setError(tr("Geçerli bir tutar girin. Örnek: 125,50"));
-        if (!f.name.trim()) return setError(tr("Gider adını girin."));
-        update({ name: f.name.trim(), cat: f.cat, amount, split: +f.split });
-      }}
-    >
-      <h2>{bill ? tr("Sabit gideri düzenle") : tr("Sabit gider ekle")}</h2>
-      <small>
-        {tr(
-          "Değişiklikler bu aydan itibaren geçerlidir. Kaydedilmiş ödemeler korunur.",
+    <article className="regular-list">
+      <h2>
+        <CalendarDays />
+        {tr("Düzenli giderler")}
+        {current && (
+          <button
+            className="active"
+            aria-label={tr("Düzenli gider ekle")}
+            onClick={() => open({ type: "expense", planning: true })}
+          >
+            <Plus />
+          </button>
         )}
-      </small>
-      <Field
-        label={tr("Gider adı")}
-        name="name"
-        required
-        maxLength={120}
-        defaultValue={bill?.name}
-      />
-      <Field
-        label={tr("Tutar (₺)")}
-        name="amount"
-        required
-        inputMode="decimal"
-        defaultValue={bill ? bill.amount / 100 : ""}
-      />
-      <Select
-        label={tr("Kategori")}
-        name="cat"
-        list={s.categories.map((value) => ({ value, label: tr(value) }))}
-        defaultValue={bill?.cat ?? "Kira"}
-      />
-      <Field
-        label={s.people[0].name + " " + tr("payı (%) · Kalan diğer kişiye")}
-        name="split"
-        type="number"
-        required
-        min={0}
-        max={100}
-        defaultValue={bill?.split ?? s.split}
-      />
-      {error && <small>{error}</small>}
-      <button className="primary">{tr("Kaydet")}</button>
-      {bill && (
-        <button
-          type="button"
-          onClick={() => {
-            if (confirm(tr("Sabit gider bu aydan itibaren kaldırılsın mı?")))
-              update();
-          }}
-        >
-          {tr("Sabit gideri kaldır")}
-        </button>
+      </h2>
+      {!!bills.length && (
+        <div className="bill-overview">
+          <div className="heading">
+            <small>
+              {paid}/{bills.length} {tr("ödendi")}
+            </small>
+            <strong>
+              {tr("Bekleyen")} · {cash(pending)}
+            </strong>
+          </div>
+          <progress max={bills.length} value={paid} />
+        </div>
       )}
-    </form>
+      {!bills.length && (
+        <small>{tr("Bu ay için planlanmış düzenli gider yok.")}</small>
+      )}
+      {bills.map((b) => {
+        const overdue = !b.payment && b.dueDate && b.dueDate < today();
+        return (
+          <section className="fixed-bill" key={b.key}>
+            <div className="heading">
+              <strong>{b.name}</strong>
+              <b>
+                {!b.payment && b.estimated ? "≈ " : ""}
+                {cash(b.payment?.amount ?? b.amount)}
+              </b>
+            </div>
+            <small>
+              {tr(b.payment?.cat ?? b.cat)} · {tr(cadences[b.cadence])}
+              {b.dueDate && " · " + fmt(b.dueDate)}
+            </small>
+            <small
+              className={
+                "bill-status " +
+                (overdue ? "danger" : b.payment ? "settled" : "")
+              }
+            >
+              {b.payment ? <CheckCircle2 /> : <Clock3 />}
+              {b.payment
+                ? tr("Ödendi") + " · " + s.people[b.payment.who].name
+                : overdue
+                  ? tr("Gecikti")
+                  : tr("Ödeme bekliyor")}
+            </small>
+            <div className="pair">
+              {current && (
+                <button onClick={() => edit(b)}>{tr("Düzenle")}</button>
+              )}
+              {b.payment ? (
+                <button onClick={() => open(b.payment)}>
+                  {tr("Kayıt ayrıntıları")}
+                </button>
+              ) : (
+                <button
+                  className="active"
+                  onClick={() =>
+                    open({
+                      type: "expense",
+                      payment: b,
+                      amount: b.amount,
+                      split: b.split,
+                      cat: b.cat,
+                      note: b.name,
+                      expenseKind: b.expenseKind ?? "fixed",
+                      date: current ? today() : (b.dueDate ?? m + "-01"),
+                    })
+                  }
+                >
+                  {tr("Ben ödedim")}
+                </button>
+              )}
+            </div>
+          </section>
+        );
+      })}
+      {current &&
+        dormant.map((p) => (
+          <button className="heading" key={p.id} onClick={() => edit(p)}>
+            <span>
+              {p.name}
+              <small>
+                {tr(cadences[p.cadence])} · {cash(p.amount)}
+              </small>
+            </span>
+            {tr("Düzenle")}
+          </button>
+        ))}
+      {current && <LegacyPayments s={s} me={me} save={save} />}
+    </article>
   );
 }

@@ -30,7 +30,22 @@ for (const [i, date] of dates.entries()) {
     id: "payment" + i,
     type: "expense",
     split: 50,
-    cat: state.categories[[0, 5, 4, 5, 7, 11][i]],
+    cat: [
+      "Kira",
+      "Market",
+      "İnternet",
+      "Market",
+      "Evcil hayvan",
+      "Dışarıda yemek",
+    ][i],
+    expenseKind: [
+      "fixed",
+      "variable",
+      "fixed",
+      "variable",
+      "periodic",
+      "variable",
+    ][i],
     amount: [6000, 2380, 720, 1550, 760, 1070][i] * 100,
   });
   state.rows.push({
@@ -85,6 +100,7 @@ try {
   await page.getByText("Monthly spending", { exact: true }).waitFor();
   await page.evaluate(() => document.fonts.ready);
   const capture = async (name) =>
+    (!process.argv[2] || process.argv[2] === name) &&
     page.screenshot({
       path: "docs/images/" + name + ".png",
       animations: "disabled",
@@ -97,13 +113,12 @@ try {
   await click("Profile");
   await click("Dark theme");
   await click("Insights");
-  await page.locator(".trend").scrollIntoViewIfNeeded();
-  await page.evaluate(() =>
-    window.scrollTo(
-      0,
-      document.querySelector(".trend").closest("article").offsetTop - 14,
-    ),
-  );
+  await page.locator(".insight-tabs button").nth(1).click();
+  await page
+    .locator(".expense-bars")
+    .first()
+    .evaluate((node) => window.scrollTo(0, node.offsetTop - 12));
+  await page.mouse.move(1, 1);
   await capture("insights");
 } finally {
   await browser.close();

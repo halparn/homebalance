@@ -50,12 +50,22 @@ test("monthly costs roll forward independently of payment and preserve history",
   const jan = "2024-01",
     feb = "2024-02",
     mar = "2024-03";
-  const rent = { name: "Rent", cat: "Kira", amount: 101, split: 50 };
+  const rent = {
+    dueDay: 31,
+    name: "Rent",
+    cat: "Kira",
+    amount: 101,
+    split: 50,
+  };
   const s = reviseFixed(old, jan, "rent", rent);
   assert.equal(fixedMonth(s, "2023-12").pending, 0);
   assert.equal(fixedMonth(s, jan).pending, 101);
   assert.equal(fixedMonth(s, feb).pending, 101);
   assert.deepEqual(stats(s.rows).paid, [0, 0]);
+  assert.equal(fixedMonth(s, feb).bills[0].dueDate, "2024-02-29");
+  assert.throws(() =>
+    validate(reviseFixed(s, feb, "rent", { ...rent, dueDay: 32 })),
+  );
   const paid = payFixed(s, feb, "rent", 1);
   assert.equal(payFixed(paid, feb, "rent", 0), null);
   assert.equal(fixedMonth(paid, feb).pending, 0);
@@ -77,5 +87,134 @@ test("monthly costs roll forward independently of payment and preserve history",
   assert.throws(() => validate({ ...s, fixed: [...s.fixed, ...s.fixed] }));
   assert.throws(() =>
     validate(reviseFixed(s, feb, "rent", { ...rent, amount: 0 })),
+  );
+});
+
+import { spendingMonth } from "../src/model.js";
+test("monthly analysis keeps pending costs out of payer history and forecasts variable costs only", () => {
+  const now = "2024-02-10",
+    m = "2024-02";
+  const base = {
+    id: "groceries",
+    type: "expense",
+    date: now,
+    who: 0,
+    personal: false,
+    cat: "Market",
+    split: 50,
+    note: "",
+    amount: 1000,
+  };
+  const old = {
+    ...initial(),
+    budget: 5000,
+    categories: ["Market", "Temizlik ürünleri"],
+    rows: [
+      base,
+      { ...base, id: "repair", expenseKind: "periodic", amount: 500 },
+      { ...base, id: "personal", personal: true },
+      { ...base, id: "transfer", type: "transfer" },
+      { ...base, id: "past", date: "2024-01-01" },
+    ],
+  };
+  const s = reviseFixed(old, m, "rent", {
+    name: "Rent",
+    amount: 2000,
+    split: 50,
+    cat: "Kira",
+  });
+  validate(s);
+  const report = spendingMonth(s, m, now);
+  assert.equal(report.total, 3500);
+  assert.equal(report.daily, 75);
+  assert.equal(report.forecast, 5400);
+  assert.equal(report.categories.get("Market"), 1500);
+  assert.equal(report.pending, 2000);
+  assert.deepEqual(stats(report.rows).paid, [1500, 0]);
+  const paid = spendingMonth(payFixed(s, m, "rent", 1), m, now);
+  assert.equal(paid.pending, 0);
+  assert.equal(paid.total, report.total);
+  assert.deepEqual(paid.totals, report.totals);
+  assert.equal(spendingMonth(s, "2024-01", now).forecast, null);
+  assert.throws(() => validate({ ...s, categoryLimits: { Market: -1 } }));
+  assert.throws(() =>
+    validate({ ...s, rows: [{ ...base, expenseKind: "other" }] }),
+  );
+  validate({ ...s, categoryLimits: { Market: 500 } });
+});
+
+import { spendingYears } from "../src/model.js";
+test("annual comparisons use equal month spans and group cleaning aliases", () => {
+  const s = initial();
+  const base = {
+    who: 0,
+    type: "expense",
+    personal: false,
+    split: 50,
+    amount: 100,
+    cat: "Temizlik ürünleri",
+    note: "",
+  };
+  s.rows = [
+    "2022-03-01",
+    "2023-02-01",
+    "2023-03-01",
+    "2024-02-01",
+    "2024-02-02",
+  ].map((date, i) => ({ ...base, id: "item" + i, date }));
+  s.rows.at(-1).cat = "Temizlik ve Temizlik ürünleri";
+  validate(s);
+  assert.deepEqual(
+    spendingYears(s, "2024-02").map((r) => r.total),
+    [0, 100, 200],
+  );
+  assert.equal(
+    spendingMonth(s, "2024-02").categories.get("Temizlik ürünleri"),
+    200,
+  );
+  assert.equal(stats(s.rows).expenses["Temizlik ürünleri"], 500);
+});
+
+test("recurring estimates use distinct dates, replace once and retain reporting type", () => {
+  const m = "2024-02";
+  const plan = {
+    name: "Service",
+    cat: "Temizlik ürünleri",
+    cadence: "biweekly",
+    first: "2024-02-01",
+    expenseKind: "variable",
+    estimated: true,
+    amount: 10000,
+    split: 50,
+    remind: 1,
+  };
+  const s = reviseFixed(initial(), m, "clean", plan);
+  validate(s);
+  const { bills, pending } = fixedMonth(s, m);
+  assert.deepEqual(
+    bills.map((b) => b.dueDate),
+    ["2024-02-01", "2024-02-15", "2024-02-29"],
+  );
+  assert.equal(pending, 30000);
+  assert.equal(fixedMonth(s, "2024-03").bills[0].dueDate, "2024-03-14");
+  const paid = payFixed(s, m, bills[1].key, 1, 12345);
+  validate(paid);
+  assert.equal(payFixed(paid, m, bills[1].key, 0), null);
+  const report = spendingMonth(paid, m, "2024-02-16");
+  assert.equal(report.total, 32345);
+  assert.equal(report.forecast, 32345);
+  assert.equal(report.totals.variable, 32345);
+  assert.deepEqual(stats(paid.rows).paid, [0, 12345]);
+  assert.equal(fixedMonth(paid, m).pending, 20000);
+  assert.equal(fixedMonth({ ...paid, rows: [] }, m).pending, 30000);
+  const annual = reviseFixed(initial(), m, "tax", {
+    ...plan,
+    cadence: "yearly",
+    first: "2024-02-29",
+  });
+  assert.equal(fixedMonth(annual, "2025-02").bills[0].dueDate, "2025-02-28");
+  assert.equal(fixedMonth(annual, "2025-03").pending, 0);
+  assert.throws(() =>
+    validate(reviseFixed(initial(), m, "x", { ...plan, first: "invalid" })),
   );
 });
