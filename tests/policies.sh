@@ -29,10 +29,11 @@ create table vault.decrypted_secrets(decrypted_secret text,name text unique);
 create function vault.create_secret(text,text) returns void language sql as $$
 insert into vault.decrypted_secrets values ($1,$2)
 $$;
-create table net.requests(body jsonb);
+create table net.requests(body jsonb,headers jsonb);
 create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds integer)
-returns void language sql as $$ insert into net.requests values($3) $$;
+returns void language sql as $$ insert into net.requests values($3,$2) $$;
 \i :delivery
+\i supabase/migrations/005_event_authorization.sql
 set role service_role;
 do $$ begin
  assert public.task_push_config('{"url":"https://example.test"}')->>'url'='https://example.test';
@@ -143,6 +144,8 @@ end $$;
 reset role;
 do $$ begin
  assert (select count(*)=1 from net.requests);
+ assert (select headers->>'x-push-token'=delivery_token::text and not headers ? 'x-push-secret'
+ from net.requests join public.task_push_events on body#>>'{record,id}'=id::text);
 end $$;
 SQL
 echo 'PostgreSQL policy tests passed'
