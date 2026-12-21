@@ -9,6 +9,34 @@ try {
     const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
     p.setDefaultTimeout(6000);
     p.on("pageerror", (e) => console.error(e));
+    let device;
+    await p.addInitScript(() => {
+      let sub;
+      const registration = {
+        pushManager: {
+          getSubscription: async () => sub,
+          subscribe: async () =>
+            (sub = {
+              endpoint: "https://fcm.googleapis.com/example",
+              toJSON: () => ({
+                keys: { p256dh: "a".repeat(87), auth: "b".repeat(22) },
+              }),
+              unsubscribe: async () => {
+                sub = null;
+                return true;
+              },
+            }),
+        },
+      };
+      Object.defineProperty(navigator, "serviceWorker", {
+        value: {
+          getRegistration: async () => registration,
+          register: async () => registration,
+          ready: Promise.resolve(registration),
+        },
+      });
+      Notification.requestPermission = async () => "granted";
+    });
     await p.route("**/*", async (route) => {
       const req = route.request(),
         url = new URL(req.url()),
@@ -37,6 +65,18 @@ try {
           json,
           headers: { "access-control-allow-origin": "*" },
         });
+      if (path === "/functions/v1/task-push") return send({ key: "fixture" });
+      if (path === "/rest/v1/push_devices") {
+        if (req.method() === "DELETE") {
+          device = null;
+          return send([]);
+        }
+        if (req.method() === "POST") {
+          device = req.postDataJSON();
+          return send({ id: "fixture" });
+        }
+        return send(device ? [{ id: "fixture" }] : []);
+      }
       if (path === "/auth/v1/token")
         return send({
           access_token: "fixture",
@@ -88,6 +128,52 @@ try {
         ],
       );
     }
+    if (i) {
+      await p
+        .getByRole("button", { name: "Harcamalar", exact: true })
+        .first()
+        .click();
+      await p.getByRole("button", { name: "Sabit gider ekle" }).click();
+      await p.locator("dialog input[name=name]").fill("Rent");
+      await p.locator("dialog input[name=amount]").fill("42,25");
+      await p.getByRole("button", { name: "Kaydet", exact: true }).click();
+      await p.locator(".fixed-bill").waitFor();
+      assert.equal(home.state.fixed[0].amount, 4225);
+      p.once("dialog", (dialog) => dialog.accept());
+      await p.getByRole("button", { name: "Ben ödedim" }).click();
+      await p
+        .locator(".fixed-bill")
+        .getByText(/Ödendi/)
+        .waitFor();
+      assert.equal(home.state.rows[0].who, 1);
+      assert.equal(home.state.rows[0].note, "Rent");
+    }
+    const tap = (name) =>
+      p.getByRole("button", { name, exact: true }).first().click();
+    await p.setViewportSize({ width: i ? 360 : 390, height: 844 });
+    await tap(i ? "Profil" : "Profile");
+    await tap(i ? "Bildirimleri aç" : "Turn on notifications");
+    const off = i ? "Bildirimleri kapat" : "Turn off notifications";
+    await p.getByRole("button", { name: off }).waitFor();
+    assert.equal(device.lang, i ? "tr" : "en");
+    assert.equal(device.user_id, undefined);
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await tap(off);
+    await p
+      .getByRole("button", {
+        name: i ? "Bildirimleri aç" : "Turn on notifications",
+      })
+      .waitFor();
+    assert.equal(device, null);
+    await p.evaluate(() => (location.hash = "task=sample"));
+    await p
+      .getByRole("heading", { name: i ? /Görevler/ : /Tasks/ })
+      .first()
+      .waitFor();
     await p.close();
   }
   console.log(

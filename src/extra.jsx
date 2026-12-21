@@ -1,3 +1,4 @@
+import { PushSettings } from "./push";
 import { unit, tr, percent } from "./locale.js";
 import React, { useState } from "react";
 import {
@@ -9,6 +10,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import {
+  fixedMonth,
   today,
   month,
   day,
@@ -180,11 +182,15 @@ export function Extra(ctx) {
       </>
     );
   const last = stats(s.rows.filter((r) => r.date.startsWith(month(m, -1))));
+  const previousTotal = last.total + fixedMonth(s, month(m, -1)).pending;
   if (slot === "delta")
     return (
       <small>
-        {last.total
-          ? tr("Geçen aya göre") + " " + change(st.total, last.total) + " · "
+        {previousTotal
+          ? tr("Geçen aya göre") +
+            " " +
+            change(st.total + ctx.fixed.pending, previousTotal) +
+            " · "
           : ""}
         {time(st.minutes)} {tr("emek")}
       </small>
@@ -385,6 +391,7 @@ export function Insights({ s, open }) {
   const current = stats(
     s.rows.filter((r) => r.date.startsWith(month(date, 0))),
   );
+  const budgetUsed = current.total + fixedMonth(s, month(date, 0)).pending;
   const through = end > today() ? today() : end;
   const months =
     (+through.slice(0, 4) - start.slice(0, 4)) * 12 +
@@ -484,19 +491,23 @@ export function Insights({ s, open }) {
         <article>
           <h2>{fmt(date, { month: "long", year: "numeric" })}</h2>
           <small>
-            {tr("Önceki aya göre harcama")} {change(current.total, prev.total)}{" "}
+            {tr("Önceki aya göre harcama")}{" "}
+            {change(
+              budgetUsed,
+              prev.total + fixedMonth(s, month(date, -1)).pending,
+            )}{" "}
             {tr("· Emek")} {change(current.minutes, prev.minutes)}
           </small>
           <b>
-            {tr("Bütçe:")} {cash(current.total)} /{" "}
+            {tr("Bütçe:")} {cash(budgetUsed)} /{" "}
             {s.budget ? cash(s.budget) : tr("Belirlenmedi")}
           </b>
           {!!s.budget && (
             <>
-              <progress max={s.budget} value={current.total} />
+              <progress max={s.budget} value={budgetUsed} />
               <small>
-                {current.total > s.budget ? tr("Aşım") : tr("Kalan")}{" "}
-                {cash(Math.abs(s.budget - current.total))}
+                {budgetUsed > s.budget ? tr("Aşım") : tr("Kalan")}{" "}
+                {cash(Math.abs(s.budget - budgetUsed))}
               </small>
             </>
           )}
@@ -904,6 +915,7 @@ export function Settings({ cloud, s, me, save, toast }) {
           ))}
         </details>
       </article>
+      {cloud && <PushSettings push={cloud.push} />}
       <Backup me={me} cloud={cloud} s={s} save={save} toast={toast} />
     </div>
   );

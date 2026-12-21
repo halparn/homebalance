@@ -18,8 +18,11 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
+import { FixedEditor, FixedExpenses } from "./fixed";
 import { badges, level } from "./rewards";
 import {
+  day,
+  fixedMonth,
   schedule,
   advance,
   repeats,
@@ -57,6 +60,7 @@ const post = (url, data) =>
 function Editor({ cloud, s, edit: r, save, close, me }) {
   const work = r.type === "work",
     transfer = r.type === "transfer";
+  const linked = r.id?.startsWith("fixed:");
   const who = r.who ?? me,
     readOnly = who !== me;
   const [personal, P] = useState(!!r.personal),
@@ -238,7 +242,9 @@ function Editor({ cloud, s, edit: r, save, close, me }) {
                     value: String(i),
                     label: p.name + " " + tr("adına · %100"),
                   }))),
-              { value: "me", label: tr("Kişisel · Hesaba katılmaz") },
+              ...(linked
+                ? []
+                : [{ value: "me", label: tr("Kişisel · Hesaba katılmaz") }]),
             ]}
           />
         )}
@@ -296,7 +302,12 @@ function Editor({ cloud, s, edit: r, save, close, me }) {
           type="date"
           required
           name="date"
-          max={today()}
+          min={linked ? r.date.slice(0, 7) + "-01" : undefined}
+          max={
+            linked && !today().startsWith(r.date.slice(0, 7))
+              ? day(month(r.date, 1) + "-01", -1)
+              : today()
+          }
           defaultValue={r.date || today()}
         />
         <Field
@@ -426,6 +437,23 @@ export default function App({ cloud }) {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.theme = dark ? "dark" : "light";
   }, [dark]);
+  useEffect(() => {
+    if (!cloud || !data) return;
+    function follow() {
+      const task = new URLSearchParams(location.hash.slice(1)).get("task");
+      if (!task) return;
+      history.replaceState(null, "", location.pathname + location.search);
+      go(2);
+      requestAnimationFrame(() =>
+        document
+          .getElementById("assignment-" + task)
+          ?.scrollIntoView({ block: "center" }),
+      );
+    }
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [cloud, data, page]);
   if (!data)
     return (
       <main className="login">
@@ -552,7 +580,8 @@ export default function App({ cloud }) {
       busy.current = false;
     }
   }
-  const ctx = { cloud, s, me, m, rows, st, save, toast, open: O, go };
+  const fixed = fixedMonth(s, m);
+  const ctx = { fixed, cloud, s, me, m, rows, st, save, toast, open: O, go };
   const p = s.people[me];
   return (
     <>
@@ -620,7 +649,12 @@ export default function App({ cloud }) {
                   <span>
                     <Wallet /> {tr("Aylık harcama")}
                   </span>
-                  <h1>{cash(st.total)}</h1>
+                  <h1>{cash(st.total + fixed.pending)}</h1>
+                  {fixed.pending > 0 && (
+                    <small>
+                      {tr("Bekleyen sabit giderler")} · {cash(fixed.pending)}
+                    </small>
+                  )}
                   <Extra {...ctx} slot="delta" />
                 </div>
                 <img src="/house.svg" />
@@ -690,6 +724,7 @@ export default function App({ cloud }) {
                   </div>
                 </article>
               )}
+              {page === 1 && <FixedExpenses {...ctx} />}
               <Extra {...ctx} slot={["home", "expense", "work"][page]} />
             </div>
             <article>
@@ -744,7 +779,11 @@ export default function App({ cloud }) {
       </main>
       {edit && (
         <Modal close={() => O(null)}>
-          <Editor {...ctx} edit={edit} close={() => O(null)} />
+          {edit.type === "fixed" ? (
+            <FixedEditor {...ctx} edit={edit} close={() => O(null)} />
+          ) : (
+            <Editor {...ctx} edit={edit} close={() => O(null)} />
+          )}
           {msg && <p role="status">{msg}</p>}
         </Modal>
       )}

@@ -1,3 +1,4 @@
+import { taskPush } from "./push";
 import { createClient } from "@supabase/supabase-js";
 import { initial, validate } from "../src/model.js";
 type RecordRow = { receipt?: string; receiptRef?: string };
@@ -20,6 +21,7 @@ async function encode(blob: Blob) {
 }
 export function connect(url: string, key: string) {
   const db = createClient(url, key, { auth: { detectSessionInUrl: false } });
+  const push = taskPush(db, url);
   const bucket = db.storage.from("household-receipts");
   let who: number | undefined;
   let files = new Set<string>();
@@ -107,6 +109,7 @@ export function connect(url: string, key: string) {
     return Response.json({ version: data.version, state });
   }
   return {
+    push,
     read,
     write,
     async login(email: string, password: string) {
@@ -120,6 +123,7 @@ export function connect(url: string, key: string) {
       return new Response();
     },
     async logout() {
+      await push.disable().catch(() => {});
       const { error } = await db.auth.signOut({ scope: "local" });
       if (error) throw error;
       who = undefined;
