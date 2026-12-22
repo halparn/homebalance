@@ -13,7 +13,7 @@ WORKDIR /app
 RUN mkdir /data && chown node:node /data
 COPY --from=build /build/dist ./dist
 COPY package.json server.js ./
-COPY src/model.js src/locale.js src/en.json ./src/
+COPY src/model.js src/categories.js src/locale.js src/en.json ./src/
 USER node
 VOLUME /data
 EXPOSE 3000

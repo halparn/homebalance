@@ -9,7 +9,7 @@ try {
     const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
     p.setDefaultTimeout(6000);
     p.on("pageerror", (e) => console.error(e));
-    let device;
+    let device, preferences;
     await p.addInitScript(() => {
       let sub;
       const registration = {
@@ -66,6 +66,13 @@ try {
           headers: { "access-control-allow-origin": "*" },
         });
       if (path === "/functions/v1/task-push") return send({ key: "fixture" });
+      if (path === "/rest/v1/notification_preferences") {
+        if (req.method() === "POST") {
+          preferences = req.postDataJSON();
+          return send([]);
+        }
+        return send(preferences ? [preferences] : []);
+      }
       if (path === "/rest/v1/push_devices") {
         if (req.method() === "DELETE") {
           device = null;
@@ -133,20 +140,33 @@ try {
         .getByRole("button", { name: "Harcamalar", exact: true })
         .first()
         .click();
-      await p.getByRole("button", { name: "Sabit gider ekle" }).click();
+      const priorTasks = structuredClone(home.state.tasks);
+      await p.getByRole("button", { name: "Düzenli gider ekle" }).click();
       await p.locator("dialog input[name=name]").fill("Rent");
+      await p
+        .getByRole("button", { name: "Tahmini tutar", exact: true })
+        .click();
       await p.locator("dialog input[name=amount]").fill("42,25");
-      await p.getByRole("button", { name: "Kaydet", exact: true }).click();
+      await p
+        .getByRole("button", { name: "Planı kaydet", exact: true })
+        .click();
       await p.locator(".fixed-bill").waitFor();
       assert.equal(home.state.fixed[0].amount, 4225);
-      p.once("dialog", (dialog) => dialog.accept());
+      assert.equal(home.state.fixed[0].estimated, true);
       await p.getByRole("button", { name: "Ben ödedim" }).click();
+      await p.locator("dialog input[name=amount]").fill("50,25");
+      await p
+        .getByRole("button", { name: "Ödemeyi kaydet", exact: true })
+        .click();
       await p
         .locator(".fixed-bill")
         .getByText(/Ödendi/)
         .waitFor();
       assert.equal(home.state.rows[0].who, 1);
       assert.equal(home.state.rows[0].note, "Rent");
+      assert.equal(home.state.rows[0].amount, 5025);
+      assert.equal(home.state.rows[0].expenseKind, "variable");
+      assert.deepEqual(home.state.tasks, priorTasks);
     }
     const tap = (name) =>
       p.getByRole("button", { name, exact: true }).first().click();
@@ -157,6 +177,39 @@ try {
     await p.getByRole("button", { name: off }).waitFor();
     assert.equal(device.lang, i ? "tr" : "en");
     assert.equal(device.user_id, undefined);
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await p
+      .getByText(i ? "Bildirim tercihleri" : "Notification preferences", {
+        exact: true,
+      })
+      .click();
+    for (const name of ["edited", "deleted"])
+      assert.equal(
+        await p.locator("input[name=" + name + "]").isChecked(),
+        false,
+      );
+    assert.ok(await p.locator("input[name=expense]").isChecked());
+    await p.locator("input[name=expense]").uncheck();
+    await p.locator("input[name=minimum]").fill(i ? "200,25" : "200.25");
+    await tap(i ? "Tercihleri kaydet" : "Save preferences");
+    await p
+      .getByText(
+        i
+          ? "Bildirim tercihleri kaydedildi."
+          : "Notification preferences saved.",
+      )
+      .waitFor();
+    assert.equal(preferences.minimum, 20025);
+    assert.deepEqual(preferences.disabled.sort(), [
+      "deleted",
+      "edited",
+      "expense",
+    ]);
+    assert.equal(preferences.user_id, "user" + i);
     assert.ok(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -174,6 +227,28 @@ try {
       .getByRole("heading", { name: i ? /Görevler/ : /Tasks/ })
       .first()
       .waitFor();
+    if (!i) {
+      await tap("Task");
+      await p.locator("dialog .pair button").nth(1).click();
+      await tap("Save task");
+      await p.locator("dialog").waitFor({ state: "hidden" });
+      assert.equal(home.state.tasks[0].who, 1);
+    }
+    await p.locator('[id^="assignment-"]').first().waitFor();
+    assert.equal(await p.locator(".bell b").count(), i);
+    await tap(i ? "Bildirimler" : "Notifications");
+    if (i) {
+      assert.equal(await p.locator(".bell b").innerText(), "1");
+      await p
+        .locator("dialog")
+        .getByRole("button", { name: "Tamamla", exact: true })
+        .click();
+      await p.locator(".bell b").waitFor({ state: "detached" });
+    } else {
+      await p.getByText("No chores or payments due today.").waitFor();
+    }
+    await p.evaluate(() => (location.hash = "limits"));
+    await p.locator("#category-limits").waitFor();
     await p.close();
   }
   console.log(

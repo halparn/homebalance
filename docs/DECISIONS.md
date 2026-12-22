@@ -24,3 +24,15 @@ Store effective months and amounts in the shared snapshot. Derive unpaid bills w
 ## Task push delivery
 
 The database compares assignment slots on committed household updates and creates one event per recipient device. A webhook sends only the event reference and metadata. The sender consumes the event once, so webhook replays cannot duplicate a notification. A transient delivery failure can lose the alert. The planner remains authoritative. Device subscriptions stay outside shared snapshots and exports.
+
+## Notification preferences and timing
+
+Keep per-member filters separate from household snapshots and device subscriptions. The database uses the authenticated actor to route changes and remembers assignment origins from observed assignments only. Hourly scheduling uses Istanbul calendar dates. Scheduled and budget events retain a device occurrence key after delivery to prevent repeats. Immediate transaction events use the accepted revision. The monthly calculation mirrors the ledger including pending fixed costs. Test both paths when changing expense rules.
+
+## Expense classification
+
+Store the expense type on the payment independently of its category. Infer fixed payments from their stable occurrence IDs even after a recurring plan is removed. Merge the expanded cleaning label under its legacy category key on read. This avoids rewriting partner-owned entries during upgrades. A synthetic unpaid bill contributes to the cost analysis only. It cannot change payer totals or settlement.
+
+## Recurring expenses
+
+Use one expense form for payments and schedules. Keep report classification independent of recurrence. Retain monthly payment identifiers and add the scheduled day for plans that can occur several times a month. This lets a confirmed amount replace exactly one estimate even if the payment date changes. Existing planner reminders stay accessible without creating additional budget commitments.

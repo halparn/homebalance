@@ -63,5 +63,38 @@ test("worker localizes private notifications and opens only an internal task lin
       waitUntil() {},
     });
     assert.equal(opened, "https://home.test/#task=task%262");
+    for (const [kind, details, expected, page] of [
+      ["paid", { amount: 4225 }, lang === "en" ? "42.25" : "42,25", "expenses"],
+      [
+        "budget",
+        { category: true, threshold: "near", remaining: 100 },
+        lang === "en" ? "Category" : "Kategori",
+        "limits",
+      ],
+      ["late", { count: 2 }, lang === "en" ? "Overdue" : "Dünden", "chores"],
+      [
+        "budget",
+        { threshold: "over", remaining: -5050 },
+        lang === "en" ? "50.50" : "50,50",
+        "expenses",
+      ],
+      [
+        "summary",
+        { amount: 10000 },
+        lang === "en" ? "Month-end" : "Ay sonu",
+        "expenses",
+      ],
+    ]) {
+      events.push({
+        data: { json: () => ({ lang, kind, details, id: "event" }) },
+        waitUntil() {},
+      });
+      assert.ok(notice.body.includes(expected), notice.body);
+      events.notificationclick({
+        notification: { ...notice, close() {} },
+        waitUntil() {},
+      });
+      assert.equal(opened, "https://home.test/#" + page);
+    }
   }
 });

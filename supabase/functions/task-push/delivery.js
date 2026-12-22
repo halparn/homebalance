@@ -30,7 +30,13 @@ export async function deliver(
       endpoint: device.endpoint,
       keys: { auth: device.auth, p256dh: device.p256dh },
     },
-    JSON.stringify({ task: event.task_id, lang: device.lang }),
+    JSON.stringify({
+      task: event.kind && event.kind !== "assigned" ? undefined : event.task_id,
+      lang: device.lang,
+      kind: event.kind,
+      details: event.details,
+      id: event.id,
+    }),
     { vapidDetails, TTL: 3600 },
   );
   const response = await send(request.endpoint, {

@@ -5,7 +5,7 @@ A mobile-first household app for two people. See who paid for groceries, who han
 <p align="center">
   <img src="docs/images/dashboard.png" width="31%" alt="Monthly spending and contribution breakdown for two household members" />
   <img src="docs/images/chores.png" width="31%" alt="Chore points and one-tap activity logging" />
-  <img src="docs/images/insights.png" width="31%" alt="Expense and effort trends in dark mode" />
+  <img src="docs/images/insights.png" width="31%" alt="Expense categories in dark mode" />
 </p>
 
 The screenshots show the English interface with fictional data. Turkish is the default. Each device remembers its language and theme.
@@ -23,6 +23,12 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000). On a fresh install, the server gen
 
 **Try a settlement.** Record a shared expense of ₺1,200 paid by the first member. Keep the 50/50 split. The second member owes ₺600. Log a transfer of ₺600 from the second member. The balance settles and total spending stays at ₺1,200.
 
+**Record expenses.** Choose One-time or Recurring in Add expense. For example, schedule an estimated TRY 800 utility bill. When the payer confirms TRY 750, the household total includes TRY 750 once and the payer receives credit.
+
+**Track chores.** Choose Log chore or Plan in Add chore. For example, 45 active minutes at 1.5 effort earn 67.5 points. Open Chore insights to explore contributions by member, physical or mental work, activity and day.
+
+**Explore spending.** Open Insights and select Expenses. Filter by fixed, variable or periodic costs, then tap a category for payments and six months of history. Use the calendar to inspect a day or hide fixed expenses. Category budgets are shared across the household.
+
 ## How it works
 
 | Design choice        | Behavior                                                                                                                         | Implementation                                               |
@@ -30,7 +36,7 @@ Open [127.0.0.1:3000](http://127.0.0.1:3000). On a fresh install, the server gen
 | Integer currency     | Splits allocate every kuruş, including the remainder on odd totals.                                                              | [Ledger calculations](src/model.js)                          |
 | Versioned writes     | If two devices edit the same version, the second write is rejected. The client refreshes and asks the user to retry.             | [Cloud adapter](app/supabase.ts)                             |
 | Household access     | Two account IDs share a ledger. Row-level policies guard the data and private receipts.                                          | [PostgreSQL policies](supabase/migrations/001_household.sql) |
-| Task notifications   | Managed users can opt in per device to receive alerts for newly assigned chores.                                                 | [Push setup](docs/OPERATIONS.md#task-assignment-push)        |
+| Task notifications   | Managed users can opt in per device and filter chore, expense and budget alerts by account.                                      | [Push setup](docs/OPERATIONS.md#task-assignment-push)        |
 | Recurring chores     | Completing a task records active minutes once per occurrence. Monthly schedules preserve the intended day across shorter months. | [Recurrence tests](tests/features.test.js)                   |
 | Derived achievements | Editing history recalculates streaks, badges and the monthly recap.                                                              | [Reward rules](src/rewards.js)                               |
 

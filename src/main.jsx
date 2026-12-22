@@ -1,3 +1,6 @@
+import { WorkFields } from "./work";
+import { CategoryPicker } from "./CategoryPicker";
+import { kinds } from "./categories";
 import { tr, language } from "./locale.js";
 import { Language, useLanguage } from "./Language";
 import React, { useState, useEffect, useRef } from "react";
@@ -5,6 +8,8 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   House,
   Wallet,
+  Repeat2,
+  ReceiptText,
   Sparkles,
   ChartNoAxesCombined,
   UserRound,
@@ -18,14 +23,13 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 
-import { FixedEditor, FixedExpenses } from "./fixed";
+import { ScheduleFields, FixedExpenses } from "./fixed";
 import { badges, level } from "./rewards";
 import {
   day,
   fixedMonth,
-  schedule,
-  advance,
-  repeats,
+  reviseFixed,
+  payFixed,
   today,
   month,
   cash,
@@ -33,12 +37,11 @@ import {
   num,
   pct,
   stats,
-  points,
+  schedule,
   cents,
-  labels,
-  effort,
 } from "./model";
 import {
+  People,
   fmt,
   id,
   Select,
@@ -57,14 +60,35 @@ const post = (url, data) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
-function Editor({ cloud, s, edit: r, save, close, me }) {
+function Editor({ cloud, s, edit: r, save, close, me, m, fixed }) {
   const work = r.type === "work",
     transfer = r.type === "transfer";
-  const linked = r.id?.startsWith("fixed:");
+  const [task, setTask] = useState(work && !!r.task);
+  const [assignee, setAssignee] = useState(me);
+  const { plan, payment } = r;
+  const expense = r.type === "expense";
+  const canPlan =
+    expense && !payment && !r.id && !plan && m === today().slice(0, 7);
+  const [name, setName] = useState(plan?.name ?? "");
+  const [planning, setPlanning] = useState(!!r.planning);
+  const [estimated, setEstimated] = useState(!!plan?.estimated);
+  const linked = !!payment || r.id?.startsWith("fixed:");
+  const locked = plan && fixed.bills.some((b) => b.id === plan.id && b.payment);
+  const [amount, setAmount] = useState(r.amount ? String(r.amount / 100) : "");
+  const [share, setShare] = useState(
+    r.beneficiary && r.beneficiary !== "both" ? s.split : (r.split ?? s.split),
+  );
+  const [cat, setCat] = useState(r.cat ?? (r.planning ? "Kira" : "Market"));
+  const [singleKind, setSingleKind] = useState(
+    r.expenseKind ?? (linked ? "fixed" : "variable"),
+  );
+  const [planKind, setPlanKind] = useState(plan?.expenseKind ?? "fixed");
+  const kind = planning ? planKind : singleKind;
+  const setKind = planning ? setPlanKind : setSingleKind;
   const who = r.who ?? me,
     readOnly = who !== me;
   const [personal, P] = useState(!!r.personal),
-    [job, J] = useState(s.jobs.find((j) => j.name === r.name) || s.jobs[0]),
+    [job, J] = useState(work && r.id ? r : s.jobs[0]),
     [err, E] = useState("");
   const [busy, B] = useState(false),
     [beneficiary, F] = useState(r.beneficiary ?? "both");
@@ -72,6 +96,27 @@ function Editor({ cloud, s, edit: r, save, close, me }) {
     e.preventDefault();
     if (busy || readOnly) return;
     const f = Object.fromEntries(new FormData(e.target));
+    if (planning) {
+      const amount = cents(f.amount);
+      if (!amount) return E(tr("Geçerli bir tutar girin. Örnek: 125,50"));
+      if (!f.name.trim()) return E(tr("Gider adını girin."));
+      const values = {
+        name: f.name.trim(),
+        cat: f.cat,
+        amount,
+        split: +f.split,
+        estimated,
+        expenseKind: kind,
+        cadence: f.cadence,
+        ...(f.first ? { first: f.first } : {}),
+        ...(f.dueDay ? { dueDay: +f.dueDay } : {}),
+        ...(f.remind ? { remind: +f.remind } : {}),
+      };
+      B(true);
+      if (await save(reviseFixed(s, m, plan?.id ?? id(), values))) close();
+      else B(false);
+      return;
+    }
     const row = {
       id: r.id || id(),
       date: f.date,
@@ -101,6 +146,12 @@ function Editor({ cloud, s, edit: r, save, close, me }) {
               ? 100
               : 0;
         row.cat = f.cat;
+        row.expenseKind = linked ? kind : f.expenseKind;
+        if (payment) {
+          const confirmed = payFixed(s, m, payment.key, me, row.amount);
+          if (!confirmed) return E(tr("Ödeme kaydedilemedi. Listeyi yenile."));
+          row.id = confirmed.rows[0].id;
+        }
         if (r.receiptRef && !f.remove) row.receiptRef = r.receiptRef;
         if (f.file.size) {
           if (f.file.size > 2000000)
@@ -116,226 +167,395 @@ function Editor({ cloud, s, edit: r, save, close, me }) {
       }
     }
     B(true);
+    if (task) {
+      const entry = schedule(
+        { ...row, date: f.due, who: assignee, personal: false, wait: 0 },
+        +f.repeat,
+        !!f.rotate,
+      );
+      if (await save({ ...s, tasks: [entry, ...s.tasks] })) close();
+      else B(false);
+      return;
+    }
     const next = {
       ...s,
       rows: r.id
         ? s.rows.map((x) => (x.id === r.id ? row : x))
         : [row, ...s.rows],
     };
-    if (f.repeat && +f.repeat) {
-      const task = advance(schedule({ ...row, id: id() }, +f.repeat));
-      next.tasks = [task, ...s.tasks];
-    }
     if (await save(next)) close();
     else B(false);
   }
   return (
-    <form onSubmit={submit}>
+    <form
+      onSubmit={submit}
+      className={work ? "expense-form work-form" : "expense-form"}
+    >
       <h2>
-        {readOnly
-          ? tr("Kayıt ayrıntıları")
-          : r.id
-            ? tr("Kaydı Düzenle")
-            : work
-              ? tr("Ev İşi Ekle")
-              : transfer
-                ? tr("Borç Ödemesi")
-                : tr("Harcama Ekle")}
+        {expense && (planning ? <Repeat2 /> : <ReceiptText />)}
+        {transfer && <ArrowRightLeft />}
+        {work && (task ? <Repeat2 /> : <Sparkles />)}
+        {planning
+          ? plan
+            ? tr("Düzenli gideri düzenle")
+            : tr("Düzenli gider ekle")
+          : payment
+            ? tr("Ödemeyi kaydet")
+            : readOnly
+              ? tr("Kayıt ayrıntıları")
+              : r.id
+                ? tr("Kaydı Düzenle")
+                : work
+                  ? tr(task ? "Görev ekle" : "Ev İşi Ekle")
+                  : transfer
+                    ? tr("Borç Ödemesi")
+                    : tr("Harcama Ekle")}
       </h2>
-      <small>
-        {work
-          ? tr("Kim yaptı?")
-          : transfer
-            ? tr("Kim gönderdi?")
-            : tr("Kim ödedi?")}
-      </small>
-      <strong>
-        {s.people[who].avatar} {s.people[who].name}
-      </strong>
-      {readOnly && (
-        <small>{tr("Bu kaydı yalnızca sahibi değiştirebilir.")}</small>
+      {work && !r.id && (
+        <div className="segments entry-mode">
+          {[false, true].map((value) => (
+            <button
+              key={String(value)}
+              type="button"
+              aria-pressed={task === value}
+              onClick={(e) => {
+                setTask(value);
+                e.currentTarget
+                  .closest("form")
+                  .querySelector(".entry-body").scrollTop = 0;
+              }}
+            >
+              {value ? <Repeat2 /> : <Sparkles />}
+              {tr(value ? "Planla" : "Yaptım")}
+            </button>
+          ))}
+        </div>
       )}
-      <fieldset className="entry-fields" disabled={readOnly}>
-        {work ? (
-          <>
-            <Select
-              label={tr("Aktivite")}
-              list={s.jobs.map((j) => ({
-                value: j.name,
-                label: tr(j.cat) + " · " + tr(j.name),
-              }))}
-              value={job.name}
-              onChange={(e) => J(s.jobs.find((j) => j.name === e.target.value))}
+      {canPlan && (
+        <div className="segments entry-mode">
+          {[false, true].map((recurring) => (
+            <button
+              key={String(recurring)}
+              type="button"
+              aria-pressed={planning === recurring}
+              onClick={(e) => {
+                if (recurring === planning) return;
+                setPlanning(recurring);
+                e.currentTarget
+                  .closest("form")
+                  .querySelector(".entry-body").scrollTop = 0;
+                E("");
+              }}
+            >
+              {recurring ? <Repeat2 /> : <ReceiptText />}
+              {recurring ? tr("Düzenli") : tr("Tek seferlik")}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="entry-body">
+        {task ? (
+          <section className="assignee">
+            <small>{tr("Kim yapacak?")}</small>
+            <People s={s} value={assignee} onChange={setAssignee} />
+          </section>
+        ) : planning ? (
+          <small>
+            {plan
+              ? tr(
+                  "Değişiklikler bu aydan itibaren geçerlidir. Kaydedilmiş ödemeler korunur.",
+                )
+              : tr(
+                  "Tutar bütçeye eklenir. Ödeyen kişi daha sonra ödemeyi kaydeder.",
+                )}
+          </small>
+        ) : (
+          <div className="heading entry-owner">
+            <small>
+              {work
+                ? tr("Kim yaptı?")
+                : transfer
+                  ? tr("Kim gönderdi?")
+                  : tr("Kim ödedi?")}
+            </small>
+            <strong>
+              {s.people[who].avatar} {s.people[who].name}
+            </strong>
+          </div>
+        )}
+        {payment && (
+          <strong>
+            {payment.name} ·{" "}
+            {fmt(m + "-01", { month: "long", year: "numeric" })}
+          </strong>
+        )}
+        {readOnly && (
+          <small>{tr("Bu kaydı yalnızca sahibi değiştirebilir.")}</small>
+        )}
+        <fieldset className="entry-fields" disabled={readOnly}>
+          {work ? (
+            <WorkFields
+              jobs={s.jobs}
+              job={job}
+              choose={J}
+              record={r}
+              task={task}
+              personal={personal && !task}
             />
-            <section key={job.name}>
-              <div className="pair">
+          ) : (
+            <>
+              <div className="money-entry">
+                <label>
+                  {planning && estimated
+                    ? tr("Tahmini tutar")
+                    : payment
+                      ? tr("Ödenen tutar")
+                      : tr("Tutar")}
+                  <span>
+                    <b aria-hidden="true">₺</b>
+                    <input
+                      inputMode="decimal"
+                      required
+                      name="amount"
+                      placeholder={language === "en" ? "0.00" : "0,00"}
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                    />
+                  </span>
+                </label>
+                {planning && (
+                  <div className="segments">
+                    {[false, true].map((estimate) => (
+                      <button
+                        type="button"
+                        key={String(estimate)}
+                        aria-pressed={estimate === estimated}
+                        onClick={() => {
+                          setEstimated(estimate);
+                          setKind(estimate ? "variable" : "fixed");
+                        }}
+                      >
+                        {estimate ? tr("Tahmini tutar") : tr("Sabit tutar")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {planning && (
                 <Field
-                  label={tr("Aktif (dk)")}
+                  label={tr("Gider adı")}
+                  name="name"
                   required
-                  type="number"
-                  min="1"
-                  max="1440"
-                  name="minutes"
-                  defaultValue={job.name === r.name ? r.minutes : job.minutes}
+                  maxLength={120}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                 />
+              )}
+              {transfer ? (
+                <small>
+                  {tr("Alıcı:")} {s.people[1 - who].name}{" "}
+                  {tr("· Harcama toplamını etkilemez.")}
+                </small>
+              ) : (
+                <>
+                  <CategoryPicker
+                    s={s}
+                    value={cat}
+                    onChange={setCat}
+                    disabled={readOnly}
+                  />
+                  {(canPlan || planning) && (
+                    <fieldset
+                      className="schedule-wrapper"
+                      hidden={!planning}
+                      disabled={!planning}
+                    >
+                      <ScheduleFields plan={plan} locked={locked} />
+                    </fieldset>
+                  )}
+                  {linked ? (
+                    <small>
+                      {tr("Düzenli gider")} · {tr(kinds[kind])}
+                    </small>
+                  ) : (
+                    <details className="report-type">
+                      <summary>
+                        {tr("Raporlarda gider türü")} · {tr(kinds[kind])}
+                      </summary>
+                      <Select
+                        name="expenseKind"
+                        label={tr("Raporlarda gider türü")}
+                        value={kind}
+                        onChange={(e) => setKind(e.target.value)}
+                        list={Object.entries(kinds).map(([value, label]) => ({
+                          value,
+                          label: tr(label),
+                        }))}
+                      />
+                    </details>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {!transfer && !planning && !task && (
+            <Select
+              label={tr("Kimin için?")}
+              value={personal ? "me" : beneficiary}
+              onChange={(e) => {
+                P(e.target.value === "me");
+                F(e.target.value === "me" ? "both" : e.target.value);
+              }}
+              list={[
+                { value: "both", label: tr("Ortak") },
+                ...(work
+                  ? []
+                  : s.people.map((p, i) => ({
+                      value: String(i),
+                      label: p.name + " " + tr("adına · %100"),
+                    }))),
+                ...(linked
+                  ? []
+                  : [{ value: "me", label: tr("Kişisel · Hesaba katılmaz") }]),
+              ]}
+            />
+          )}
+          {!work && !transfer && (
+            <>
+              <div
+                className="split-input"
+                hidden={!planning && (personal || beneficiary !== "both")}
+              >
                 <Field
-                  label={tr("Bekleme (dk)")}
+                  label={
+                    s.people[0].name + " " + tr("payı (%) · Kalan diğer kişiye")
+                  }
+                  name="split"
                   type="number"
                   min="0"
-                  max="1440"
-                  name="wait"
-                  defaultValue={r.wait || 0}
+                  max="100"
+                  required={planning || (!personal && beneficiary === "both")}
+                  value={share}
+                  onChange={(e) => setShare(e.target.value)}
                 />
+                {cents(amount) > 0 &&
+                  share !== "" &&
+                  +share >= 0 &&
+                  +share <= 100 && (
+                    <div className="heading">
+                      {s.people.map((p, i) => {
+                        const total = cents(amount),
+                          first = Math.round((total * +share) / 100);
+                        return (
+                          <small key={i}>
+                            {p.name} · <b>{cash(i ? total - first : first)}</b>
+                          </small>
+                        );
+                      })}
+                    </div>
+                  )}
               </div>
-              <Select
-                label={tr("Efor")}
-                name="factor"
-                list={effort.map((v, i) => ({
-                  value: v,
-                  label: tr(labels[i]) + " × " + num(v),
-                }))}
-                defaultValue={job.name === r.name ? r.factor : job.factor}
-              />
-            </section>
-          </>
-        ) : (
-          <>
-            <Field
-              label={tr("Tutar (₺)")}
-              inputMode="decimal"
-              required
-              name="amount"
-              placeholder={language === "en" ? "0.00" : "0,00"}
-              defaultValue={r.amount ? r.amount / 100 : ""}
-            />
-            {transfer ? (
-              <small>
-                {tr("Alıcı:")} {s.people[1 - who].name}{" "}
-                {tr("· Harcama toplamını etkilemez.")}
-              </small>
-            ) : (
-              <Select
-                name="cat"
-                label={tr("Kategori")}
-                list={s.categories.map((value) => ({
-                  label: tr(value),
-                  value,
-                }))}
-                defaultValue={r.cat || "Market"}
-              />
-            )}
-          </>
-        )}
-        {!transfer && (
-          <Select
-            label={tr("Kimin için?")}
-            value={personal ? "me" : beneficiary}
-            onChange={(e) => {
-              P(e.target.value === "me");
-              F(e.target.value === "me" ? "both" : e.target.value);
-            }}
-            list={[
-              { value: "both", label: tr("Ortak") },
-              ...(work
-                ? []
-                : s.people.map((p, i) => ({
-                    value: String(i),
-                    label: p.name + " " + tr("adına · %100"),
-                  }))),
-              ...(linked
-                ? []
-                : [{ value: "me", label: tr("Kişisel · Hesaba katılmaz") }]),
-            ]}
-          />
-        )}
-        {!work && !transfer && (
-          <>
-            <div hidden={personal || beneficiary !== "both"}>
+              {!readOnly && (
+                <details hidden={planning}>
+                  <summary>
+                    {tr("Fiş veya fatura · En fazla 2 MB")}{" "}
+                    {r.receiptRef ? tr("· 1 ek") : ""}
+                  </summary>
+                  {r.receiptRef && (
+                    <>
+                      <label>
+                        <input type="checkbox" name="remove" />{" "}
+                        {tr("Eki kaldır")}
+                      </label>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    name="file"
+                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                  />
+                </details>
+              )}
+            </>
+          )}
+          <fieldset
+            className="entry-dates"
+            hidden={planning}
+            disabled={planning}
+          >
+            <div hidden={task}>
               <Field
-                label={
-                  s.people[0].name + " " + tr("payı (%) · Kalan diğer kişiye")
-                }
-                name="split"
-                type="number"
-                min="0"
-                max="100"
+                disabled={task}
+                label={tr("Tarih")}
+                type="date"
                 required
-                hidden={personal}
-                defaultValue={
-                  r.beneficiary && r.beneficiary !== "both"
-                    ? s.split
-                    : (r.split ?? s.split)
+                name="date"
+                min={linked ? r.date.slice(0, 7) + "-01" : undefined}
+                max={
+                  linked && !today().startsWith(r.date.slice(0, 7))
+                    ? day(month(r.date, 1) + "-01", -1)
+                    : today()
                 }
+                defaultValue={r.date || today()}
               />
             </div>
-            {!readOnly && (
-              <details>
-                <summary>
-                  {tr("Fiş veya fatura · En fazla 2 MB")}{" "}
-                  {r.receiptRef ? tr("· 1 ek") : ""}
-                </summary>
-                {r.receiptRef && (
-                  <>
-                    <label>
-                      <input type="checkbox" name="remove" /> {tr("Eki kaldır")}
-                    </label>
-                  </>
-                )}
-                <input
-                  type="file"
-                  name="file"
-                  accept="image/png,image/jpeg,image/webp,application/pdf"
-                />
-              </details>
-            )}
-          </>
-        )}
-        {!work && !transfer && !r.id && (
-          <Select
-            name="repeat"
-            label={tr("Sonraki ödeme hatırlatması")}
-            list={repeats.map((label, value) => ({ label: tr(label), value }))}
-          />
-        )}
-        <Field
-          label={tr("Tarih")}
-          type="date"
-          required
-          name="date"
-          min={linked ? r.date.slice(0, 7) + "-01" : undefined}
-          max={
-            linked && !today().startsWith(r.date.slice(0, 7))
-              ? day(month(r.date, 1) + "-01", -1)
-              : today()
-          }
-          defaultValue={r.date || today()}
-        />
-        <Field
-          label={tr("Açıklama")}
-          name="note"
-          maxLength="500"
-          defaultValue={r.note}
-        />
-      </fieldset>
-      {r.receiptRef &&
-        (cloud ? (
-          <button
-            type="button"
-            onClick={() =>
-              cloud.receipt(r.receiptRef).catch(() => E(tr("Ek indirilemedi.")))
-            }
-          >
-            {tr("Eki indir")}
-          </button>
-        ) : (
-          <a download href={"/api/receipt/" + r.receiptRef}>
-            {tr("Eki indir")}
-          </a>
-        ))}
-      {err && <small>{err}</small>}
+            <Field
+              label={tr("Açıklama")}
+              name="note"
+              maxLength="500"
+              defaultValue={r.note}
+            />
+          </fieldset>
+        </fieldset>
+        {r.receiptRef &&
+          (cloud ? (
+            <button
+              type="button"
+              onClick={() =>
+                cloud
+                  .receipt(r.receiptRef)
+                  .catch(() => E(tr("Ek indirilemedi.")))
+              }
+            >
+              {tr("Eki indir")}
+            </button>
+          ) : (
+            <a download href={"/api/receipt/" + r.receiptRef}>
+              {tr("Eki indir")}
+            </a>
+          ))}
+      </div>
+      {err && (
+        <small role="alert" className="danger">
+          {err}
+        </small>
+      )}
       {!readOnly && (
         <button className="primary" disabled={busy}>
-          {tr("Kaydet")}
+          {task
+            ? tr("Görevi kaydet")
+            : payment
+              ? tr("Ödemeyi kaydet")
+              : planning
+                ? tr("Planı kaydet")
+                : tr("Kaydet")}
+        </button>
+      )}
+      {plan && (
+        <button
+          type="button"
+          className="danger"
+          disabled={busy}
+          onClick={async () => {
+            if (
+              confirm(tr("Düzenli gider bu aydan itibaren kaldırılsın mı?")) &&
+              (await save(reviseFixed(s, m, plan.id)))
+            )
+              close();
+          }}
+        >
+          <Trash2 />
+          {tr("Düzenli gideri kaldır")}
         </button>
       )}
       {!readOnly && r.id && (
@@ -384,7 +604,9 @@ export default function App({ cloud }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => T(""), 4000);
   }
-  function go(i) {
+  const [tab, setTab] = useState(0);
+  function go(i, initialTab = 0) {
+    setTab(initialTab);
     G(i);
     window.scrollTo(0, 0);
   }
@@ -441,9 +663,22 @@ export default function App({ cloud }) {
     if (!cloud || !data) return;
     function follow() {
       const task = new URLSearchParams(location.hash.slice(1)).get("task");
-      if (!task) return;
+      const expenses = location.hash === "#expenses";
+      const limits = location.hash === "#limits";
+      if (!task && !expenses && !limits && location.hash !== "#chores") return;
       history.replaceState(null, "", location.pathname + location.search);
-      go(2);
+      if (limits) {
+        M(month(today(), 0));
+        go(3, 1);
+        requestAnimationFrame(() =>
+          document
+            .getElementById("category-limits")
+            ?.scrollIntoView({ block: "center" }),
+        );
+        return;
+      }
+      go(expenses ? 1 : 2);
+      if (!task) return;
       requestAnimationFrame(() =>
         document
           .getElementById("assignment-" + task)
@@ -652,7 +887,7 @@ export default function App({ cloud }) {
                   <h1>{cash(st.total + fixed.pending)}</h1>
                   {fixed.pending > 0 && (
                     <small>
-                      {tr("Bekleyen sabit giderler")} · {cash(fixed.pending)}
+                      {tr("Bekleyen düzenli giderler")} · {cash(fixed.pending)}
                     </small>
                   )}
                   <Extra {...ctx} slot="delta" />
@@ -715,6 +950,11 @@ export default function App({ cloud }) {
                     <Clock3 /> {tr("Emek dağılımı")} <b>{time(st.minutes)}</b>
                   </h2>
                   <Split work s={s} st={st} />
+                  {page === 2 && (
+                    <button className="active" onClick={() => go(3, 2)}>
+                      {tr("Emek analizini aç")} <ChevronRight />
+                    </button>
+                  )}
                   <div className="balance">
                     {st.minutes
                       ? st.leader < 0
@@ -744,7 +984,7 @@ export default function App({ cloud }) {
             </article>
           </>
         )}
-        {page === 3 && <Insights {...ctx} />}
+        {page === 3 && <Insights {...ctx} tab={tab} setTab={setTab} />}
         {page === 4 && (
           <>
             <Settings {...ctx} />
@@ -779,11 +1019,7 @@ export default function App({ cloud }) {
       </main>
       {edit && (
         <Modal close={() => O(null)}>
-          {edit.type === "fixed" ? (
-            <FixedEditor {...ctx} edit={edit} close={() => O(null)} />
-          ) : (
-            <Editor {...ctx} edit={edit} close={() => O(null)} />
-          )}
+          <Editor {...ctx} edit={edit} close={() => O(null)} />
           {msg && <p role="status">{msg}</p>}
         </Modal>
       )}

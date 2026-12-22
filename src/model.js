@@ -1,3 +1,4 @@
+import { builtins, categoryKey, kinds } from "./categories.js";
 import { locale, language } from "./locale.js";
 export const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(
@@ -55,10 +56,7 @@ export function initial() {
     goal: 50,
     budget: 0,
     fun: true,
-    categories:
-      "Kira,Elektrik,Su,Doğalgaz,İnternet,Market,Ev ihtiyaçları,Evcil hayvan,Mobilya ve dekorasyon,Temizlik ürünleri,Bakım ve onarım,Dışarıda yemek,Eğlence,Seyahat,Abonelikler,Diğer".split(
-        ",",
-      ),
+    categories: [...builtins],
     jobs: Object.entries(groups).flatMap(([cat, list]) =>
       list.split(",").map((name) => ({
         cat,
@@ -102,7 +100,8 @@ export function stats(rows) {
       const a = Math.round((r.amount * r.split) / 100);
       s.due[0] += a;
       s.due[1] += r.amount - a;
-      s.expenses[r.cat] = (s.expenses[r.cat] || 0) + r.amount;
+      const cat = categoryKey(r.cat);
+      s.expenses[cat] = (s.expenses[cat] || 0) + r.amount;
     } else if (r.type === "transfer") s.sent[i] += r.amount;
   }
   s.net = s.paid[0] - s.due[0] + s.sent[0] - s.sent[1];
@@ -162,6 +161,15 @@ export function validate(s) {
     new Set(s.jobs.map((j) => j.name)).size === s.jobs.length &&
       new Set(s.categories).size === s.categories.length,
   );
+  if (s.categoryLimits !== undefined) {
+    check(
+      s.categoryLimits &&
+        typeof s.categoryLimits === "object" &&
+        !Array.isArray(s.categoryLimits),
+    );
+    for (const [cat, value] of Object.entries(s.categoryLimits))
+      check(str(cat) && int(value, 1, 99999999999));
+  }
   const validMonth = (m) => typeof m === "string" && validDate(m + "-01");
   check(s.fixed === undefined || Array.isArray(s.fixed));
   const ends = new Map();
@@ -172,6 +180,16 @@ export function validate(s) {
         str(b.name) &&
         str(b.cat) &&
         int(b.amount, 1, 99999999999) &&
+        (b.dueDay === undefined || int(b.dueDay, 1, 31)) &&
+        (b.cadence === undefined ||
+          (typeof b.cadence === "string" &&
+            Object.hasOwn(cadences, b.cadence))) &&
+        (!b.cadence || b.cadence === "monthly" || validDate(b.first)) &&
+        (b.estimated === undefined || bool(b.estimated)) &&
+        (b.expenseKind === undefined ||
+          (typeof b.expenseKind === "string" &&
+            Object.hasOwn(kinds, b.expenseKind))) &&
+        (b.remind === undefined || int(b.remind, -1, 1)) &&
         int(b.split) &&
         validMonth(b.start) &&
         (b.end === undefined || (validMonth(b.end) && b.start < b.end)),
@@ -195,6 +213,12 @@ export function validate(s) {
         r.note.length <= 500,
     );
     ids.add(r.id);
+    if (r.expenseKind !== undefined)
+      check(
+        r.type === "expense" &&
+          typeof r.expenseKind === "string" &&
+          Object.hasOwn(kinds, r.expenseKind),
+      );
     if (r.id.startsWith("fixed:"))
       check(
         !tasks.has(r) &&
@@ -296,17 +320,58 @@ export function complete(s, t) {
   };
 }
 
-// Each revision covers [start, end). Payments keep their own snapshot.
+export const cadences = {
+  monthly: "Her ay",
+  weekly: "Her hafta",
+  biweekly: "İki haftada bir",
+  yearly: "Her yıl",
+  daily: "Her gün",
+};
+const intervals = { weekly: 7, biweekly: 14, daily: 1 };
+// Each revision covers [start,end). An occurrence has a stable ID even when paid early.
+function occurrences(plan, m, last) {
+  const cadence = plan.cadence ?? "monthly";
+  const first = m + "-01";
+  const dates = [];
+  if (cadence === "monthly") {
+    dates.push(
+      plan.dueDay ? day(first, Math.min(plan.dueDay, last) - 1) : null,
+    );
+  } else if (cadence === "yearly") {
+    if (m >= plan.first.slice(0, 7) && m.slice(5) === plan.first.slice(5, 7))
+      dates.push(day(first, Math.min(+plan.first.slice(-2), last) - 1));
+  } else {
+    const step = intervals[cadence];
+    const gap = (Date.parse(first) - Date.parse(plan.first)) / 86400000;
+    const offset = Math.max(0, Math.ceil(gap / step)) * step - gap;
+    for (let i = offset; i < last; i += step) dates.push(day(first, i));
+  }
+  return dates.map((dueDate) => {
+    const suffix = intervals[cadence] ? ":" + dueDate.slice(-2) : "";
+    return {
+      ...plan,
+      cadence,
+      dueDate,
+      key: "fixed:" + plan.id + suffix + "@" + m,
+    };
+  });
+}
 export function fixedMonth(s, m) {
   const records = new Map(s.rows.map((r) => [r.id, r]));
-  const bills = (s.fixed ?? [])
-    .filter((b) => b.start <= m && (!b.end || m < b.end))
-    .map((b) => {
-      const key = "fixed:" + b.id + "@" + m;
-      return { ...b, key, payment: records.get(key) };
-    });
+  const plans = (s.fixed ?? []).filter(
+    (b) => b.start <= m && (!b.end || m < b.end),
+  );
+  const last = Number(day(month(m, 1) + "-01", -1).slice(-2));
+  const bills = plans
+    .flatMap((plan) => occurrences(plan, m, last))
+    .map((b) => ({ ...b, payment: records.get(b.key) }))
+    .sort(
+      (a, b) =>
+        Number(!!a.payment) - Number(!!b.payment) ||
+        (a.dueDate ?? "z").localeCompare(b.dueDate ?? "z"),
+    );
   const pending = bills.reduce((sum, b) => sum + (b.payment ? 0 : b.amount), 0);
-  return { bills, pending };
+  return { bills, pending, plans };
 }
 
 export function reviseFixed(s, m, id, values) {
@@ -318,12 +383,18 @@ export function reviseFixed(s, m, id, values) {
   return { ...s, fixed };
 }
 
-export function payFixed(s, m, id, who) {
-  const bill = fixedMonth(s, m).bills.find((b) => b.id === id);
+export function payFixed(s, m, id, who, actual) {
+  const bill = fixedMonth(s, m).bills.find(
+    (b) => b.key === id || (b.id === id && !intervals[b.cadence]),
+  );
   if (!bill || bill.payment || m > today().slice(0, 7)) return null;
-  const { amount, split, cat, name, key } = bill;
+  const { split, cat, name, key } = bill;
+  const amount = actual ?? bill.amount;
+  if (!Number.isInteger(amount) || amount <= 0 || amount > 99999999999)
+    return null;
   const row = {
     id: key,
+    expenseKind: bill.expenseKind ?? "fixed",
     type: "expense",
     who,
     amount,
@@ -334,4 +405,150 @@ export function payFixed(s, m, id, who) {
     date: today().startsWith(m) ? today() : m + "-01",
   };
   return { ...s, rows: [row, ...s.rows] };
+}
+
+export function expenseKind(row) {
+  return (
+    row.expenseKind ?? (row.id.startsWith("fixed:") ? "fixed" : "variable")
+  );
+}
+
+// Pending bills are obligations, never ledger entries or contributions.
+export function spendingMonth(s, m, now = today()) {
+  const rows = s.rows.filter(
+    (r) => !r.personal && r.type === "expense" && r.date.startsWith(m),
+  );
+  const fixed = fixedMonth({ ...s, rows }, m);
+  const unpaid = fixed.bills.filter((b) => !b.payment);
+  const entries = [
+    ...rows.map((row) => ({
+      row,
+      cat: categoryKey(row.cat),
+      kind: expenseKind(row),
+      amount: row.amount,
+    })),
+    ...unpaid.map((bill) => ({
+      bill,
+      cat: categoryKey(bill.cat),
+      kind: bill.expenseKind ?? "fixed",
+      amount: bill.amount,
+    })),
+  ];
+  const totals = { fixed: 0, variable: 0, periodic: 0 };
+  const categories = new Map();
+  for (const e of entries) {
+    totals[e.kind] += e.amount;
+    categories.set(e.cat, (categories.get(e.cat) ?? 0) + e.amount);
+  }
+  const total = totals.fixed + totals.variable + totals.periodic;
+  const days = Number(day(month(m, 1) + "-01", -1).slice(-2));
+  const current = now.startsWith(m);
+  const elapsed = current ? Number(now.slice(-2)) : days;
+  const remaining = s.budget - total;
+  // Scheduled charges already cover the whole month, including estimates.
+  const dailySpending = rows.reduce(
+    (sum, row) =>
+      sum +
+      (expenseKind(row) === "variable" && !row.id.startsWith("fixed:")
+        ? row.amount
+        : 0),
+    0,
+  );
+  return {
+    m,
+    rows,
+    entries,
+    totals,
+    total,
+    categories,
+    pending: fixed.pending,
+    days,
+    elapsed,
+    current,
+    remaining,
+    daily:
+      current && s.budget
+        ? Math.floor(Math.max(0, remaining) / (days - elapsed + 1))
+        : null,
+    forecast:
+      current && entries.length
+        ? total + Math.round((dailySpending * (days - elapsed)) / elapsed)
+        : null,
+  };
+}
+
+// Compare equal calendar spans, ending with the selected month in each year.
+export function spendingYears(s, m) {
+  const end = Number(m.slice(5));
+  const byMonth = Object.groupBy(s.rows, (r) => r.date.slice(0, 7));
+  return [2, 1, 0].map((offset) => {
+    const year = Number(m.slice(0, 4)) - offset;
+    const totals = { fixed: 0, variable: 0, periodic: 0 };
+    let total = 0;
+    for (let i = 1; i <= end; i++) {
+      const period = year + "-" + String(i).padStart(2, "0");
+      const report = spendingMonth(
+        { ...s, rows: byMonth[period] ?? [] },
+        period,
+      );
+      total += report.total;
+      for (const key of Object.keys(totals)) totals[key] += report.totals[key];
+    }
+    return { m: String(year), totals, total };
+  });
+}
+
+function matchesLabor(row, person, kind) {
+  return (
+    row.type === "work" &&
+    !row.personal &&
+    (person === -1 || row.who === person) &&
+    (kind === "all" || row.mental === (kind === "mental"))
+  );
+}
+
+export function laborTrend(rows, period, person = -1, kind = "all") {
+  const months = new Map(
+    Array.from({ length: 6 }, (_, i) => [month(period, i - 5), [0, 0]]),
+  );
+  for (const row of rows) {
+    if (!matchesLabor(row, person, kind)) continue;
+    const minutes = months.get(row.date.slice(0, 7));
+    if (minutes) minutes[row.who] += row.minutes;
+  }
+  return Array.from(months, ([key, minutes]) => ({
+    key,
+    minutes,
+    total: minutes[0] + minutes[1],
+  }));
+}
+
+export function laborReport(rows, person = -1, kind = "all", group = "cat") {
+  const entries = rows
+    .filter((r) => matchesLabor(r, person, kind))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const buckets = new Map();
+  for (const row of entries) {
+    const key = row[group];
+    if (!buckets.has(key))
+      buckets.set(key, { key, minutes: 0, points: 0, items: [] });
+    const bucket = buckets.get(key);
+    bucket.minutes += row.minutes;
+    bucket.points += points(row);
+    bucket.items.push(row);
+  }
+  const groups = [...buckets.values()].sort((a, b) =>
+    group === "date"
+      ? b.key.localeCompare(a.key)
+      : group === "name"
+        ? b.items.length - a.items.length || b.minutes - a.minutes
+        : b.minutes - a.minutes,
+  );
+  return {
+    entries,
+    groups,
+    summary: stats(entries),
+    waiting: entries.reduce((sum, r) => sum + r.wait, 0),
+    activeDays: new Set(entries.map((r) => r.date)).size,
+  };
 }

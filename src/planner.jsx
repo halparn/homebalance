@@ -19,12 +19,11 @@ import {
   num,
   pct,
   time,
-  schedule,
   complete,
   repeats,
   day,
 } from "./model";
-import { Modal, People, Select, Field, id, fmt } from "./shared";
+import { Modal, fmt } from "./shared";
 import { badges, ranked, change, titles } from "./rewards";
 function pending(s) {
   return s.tasks
@@ -46,6 +45,7 @@ function Item({ t, s, save, me }) {
             : (t.date < today() ? tr("Gecikti ·") + " " : "") +
               fmt(t.date, { day: "numeric", month: "short", year: "numeric" })}
         </small>
+        {t.type === "work" && t.note && <small>{t.note}</small>}
         <small>
           {tr(repeats[t.repeat])}
           {t.rotate ? " " + tr("· Sırayla") : ""}
@@ -79,7 +79,10 @@ function Item({ t, s, save, me }) {
 }
 export function Alerts({ s, save, me }) {
   const [open, O] = useState(false);
-  const due = pending(s).filter((t) => t.date <= today());
+  const date = today();
+  const due = pending(s).filter(
+    (t) => t.date <= date && (t.type === "expense" || t.who === me),
+  );
   return (
     <>
       <button
@@ -105,40 +108,83 @@ export function Alerts({ s, save, me }) {
     </>
   );
 }
-export function Planner({ s, me, save, compact, expense = false, go }) {
-  const [open, O] = useState(false),
-    [who, W] = useState(me);
+export function LegacyPayments({ s, me, save }) {
+  const plans = pending(s).filter((t) => t.type === "expense");
+  if (!plans.length) return null;
+  return (
+    <section className="legacy-payments">
+      <h3>{tr("Önceki hatırlatmalar")}</h3>
+      <small>
+        {tr(
+          "Bu kayıtlar ödeme onaylanınca toplama eklenir. Aynı gider için yeni bir plan oluşturduysan eski hatırlatmayı kaldır.",
+        )}
+      </small>
+      {plans.map((t) => (
+        <Item key={t.id} {...{ s, me, save, t }} />
+      ))}
+    </section>
+  );
+}
+export function Planner({ s, me, save, compact, go, open }) {
+  const [mine, setMine] = useState(false);
   const list = compact
     ? pending(s).slice(0, 3)
-    : pending(s).filter((t) => (t.type === "expense") === expense);
+    : pending(s).filter((t) => t.type === "work" && (!mine || t.who === me));
   const done = s.tasks.filter(
-    (t) => t.done && (t.type === "expense") === expense,
+    (t) => t.done && t.type === "work" && (!mine || t.who === me),
   );
   return (
     <article>
       <h2>
         <CalendarDays />
-        {compact
-          ? tr("Yaklaşanlar")
-          : expense
-            ? tr("Ödeme planı")
-            : tr("Görevler")}
-        {!expense && (
-          <button className="active" onClick={() => O(true)}>
-            <Plus /> {tr("Görev")}
-          </button>
-        )}
+        {compact ? tr("Yaklaşanlar") : tr("Görevler")}
+        <button
+          className="active"
+          onClick={() => open({ type: "work", task: true, date: today() })}
+        >
+          <Plus />
+          {tr("Görev")}
+        </button>
       </h2>
+      {!compact && (
+        <>
+          <div className="segments">
+            {[false, true].map((value) => (
+              <button
+                key={String(value)}
+                aria-pressed={mine === value}
+                onClick={() => setMine(value)}
+              >
+                {tr(value ? "Bana atananlar" : "Tümü")}
+              </button>
+            ))}
+          </div>
+          {!!list.length && (
+            <div className="task-overview">
+              <strong>
+                {tr("Bekleyen")} · {list.length}
+              </strong>
+              <small>
+                {tr("Tahmini süre")} ·{" "}
+                {time(list.reduce((n, t) => n + t.minutes, 0))}
+              </small>
+              <small>
+                {tr("Geciken")} · {list.filter((t) => t.date < today()).length}
+              </small>
+            </div>
+          )}
+        </>
+      )}
       {list.map((t) => (
         <Item key={t.id} {...{ t, s, save, me }} />
       ))}
       {!list.length && (
         <small>
-          {expense
-            ? tr(
-                "Harcama eklerken tekrar seçin. Ödeme günü geldiğinde “Ödendi” ile kaydedin.",
-              )
-            : tr("Yeni bir görev ekleyip ev işlerini sırayla paylaşın.")}
+          {tr(
+            mine
+              ? "Sana atanmış bekleyen görev yok."
+              : "Yeni bir görev ekleyip ev işlerini sırayla paylaşın.",
+          )}
         </small>
       )}
       {!compact && !!done.length && (
@@ -156,65 +202,6 @@ export function Planner({ s, me, save, compact, expense = false, go }) {
         <button onClick={() => go(2)}>
           {tr("Görevlere git")} <ChevronRight />
         </button>
-      )}
-      {open && (
-        <Modal close={() => O(false)}>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = Object.fromEntries(new FormData(e.target));
-              const job = s.jobs.find((j) => j.name === f.job);
-              const t = schedule(
-                {
-                  ...job,
-                  id: id(),
-                  type: "work",
-                  date: f.date,
-                  who,
-                  personal: false,
-                  note: "",
-                  wait: 0,
-                },
-                +f.repeat,
-                !!f.rotate,
-              );
-              if (await save({ ...s, tasks: [t, ...s.tasks] })) O(false);
-            }}
-          >
-            <h2>{tr("Görev ekle")}</h2>
-            <People s={s} value={who} onChange={W} />
-            <Select
-              name="job"
-              label={tr("Aktivite")}
-              list={s.jobs.map((j) => ({ value: j.name, label: tr(j.name) }))}
-            />
-            <Field
-              label={tr("İlk son tarih")}
-              type="date"
-              required
-              name="date"
-              defaultValue={today()}
-            />
-            <Select
-              label={tr("Tekrar")}
-              name="repeat"
-              list={repeats.map((label, value) => ({
-                value,
-                label: tr(label),
-              }))}
-            />
-            <label>
-              <input name="rotate" type="checkbox" />{" "}
-              {tr("Her tekrarda kişiyi değiştir")}
-            </label>
-            <small>
-              {tr(
-                "Tamamlandığında varsayılan süre ve eforla ortak iş kaydı oluşturulur.",
-              )}
-            </small>
-            <button className="primary">{tr("Görevi kaydet")}</button>
-          </form>
-        </Modal>
       )}
     </article>
   );
