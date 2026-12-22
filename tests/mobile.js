@@ -80,6 +80,23 @@ try {
   await click("Home");
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
   await page.getByText("67.5 points", { exact: true }).first().waitFor();
+  await page
+    .locator(".home-share-card.labor-share .share-labels")
+    .first()
+    .filter({ hasText: "45 min · 100%" })
+    .waitFor();
+  await page
+    .locator(".labor-groups .share-labels")
+    .filter({ hasText: "45 min · 100%" })
+    .waitFor();
+  await page
+    .locator(".expense-bars .share-labels")
+    .filter({ hasText: "125.50 · 100%" })
+    .waitFor();
+  await page.screenshot({
+    path: tmpdir() + "/hb-home-shares.png",
+    animations: "disabled",
+  });
   await click("Add expense");
   assert.equal(await field("cat").inputValue(), "Market");
   assert.equal(
@@ -104,6 +121,33 @@ try {
   await page.locator(".labor-trend button").first().click();
   await page.locator(".labor-totals").filter({ hasText: "0 chores" }).waitFor();
   await page.locator(".labor-trend button").last().click();
+  const periodLabel = page.locator(".period-label");
+  const current = await periodLabel.innerText();
+  await click("Previous period");
+  const previous = await periodLabel.innerText();
+  assert.notEqual(previous, current);
+  await page.locator(".insight-tabs button").nth(1).click();
+  assert.equal(await periodLabel.innerText(), previous);
+  await page.locator(".insight-tabs button").nth(0).click();
+  assert.equal(await periodLabel.innerText(), previous);
+  await click("Custom range");
+  const recent = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Istanbul",
+  }).format(new Date());
+  await field("start").fill(recent);
+  await field("end").fill(recent);
+  await click("Apply");
+  await page.locator(".insight-tabs button").nth(1).click();
+  await page
+    .locator(".money-summary h1")
+    .filter({ hasText: "125.50" })
+    .waitFor();
+  await page.locator(".insight-tabs button").nth(2).click();
+  await page
+    .locator(".labor-totals")
+    .filter({ hasText: "67.5 points" })
+    .waitFor();
+  await click("Monthly");
   await click("Day");
   await page.locator(".labor-groups summary").first().click();
   await page.locator(".labor-groups .history").first().click();
@@ -301,7 +345,11 @@ try {
   await click("Close");
   await click("12 months");
   assert.equal(await page.locator(".columns button").count(), 12);
-  await click("Yearly");
+  await page
+    .locator(".finance article")
+    .filter({ has: page.locator(".columns") })
+    .getByRole("button", { name: "Yearly", exact: true })
+    .click();
   assert.equal(await page.locator(".columns button").count(), 3);
   await click("6 months");
   await click("Set a limit");

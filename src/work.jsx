@@ -15,7 +15,7 @@ import {
   stats,
 } from "./model";
 import { tr, unit, percent } from "./locale";
-import { Field, Select, History, fmt, Split } from "./shared";
+import { Field, Select, History, fmt, MemberShares } from "./shared";
 
 const score = (n) => num(n) + " " + unit("puan", n);
 
@@ -174,7 +174,10 @@ export function WorkReport({
         <small>
           {tr("Ortak emek")} · {score(total.points)}
         </small>
-        <Split s={s} st={total} work />
+        <small>{tr("Aktif süre payı")}</small>
+        <MemberShares people={s.people} values={total.mins} format={time} />
+        <small>{tr("Emek puanı payı")}</small>
+        <MemberShares people={s.people} values={total.score} format={score} />
         <div className="pair">
           {s.people.map((p, i) => (
             <div key={i} className="labor-goal">
@@ -305,6 +308,11 @@ export function WorkReport({
               <span className="bar">
                 <i style={{ width: (minutes * 100) / summary.minutes + "%" }} />
               </span>
+              <MemberShares
+                people={s.people}
+                values={stats(items).mins}
+                format={time}
+              />
               <small>
                 {items.length} {unit("iş", items.length)} · {score(points)} ·{" "}
                 {percent(pct(minutes, summary.minutes))}
@@ -371,5 +379,42 @@ export function WorkReport({
         </article>
       )}
     </>
+  );
+}
+
+export function LaborCategories({ s, rows, open }) {
+  const { groups } = laborReport(rows);
+  const [expanded, setExpanded] = useState(null);
+  return (
+    <article className="labor-groups">
+      <h2>
+        <Sparkles /> {tr("Emek kategorileri")}
+      </h2>
+      <small>{tr("Aktif süre payı")}</small>
+      {groups.length === 0 && <small>{tr("Ortak kayıt yok.")}</small>}
+      {groups.map(({ key, items, minutes }) => (
+        <details
+          key={key}
+          open={expanded === key}
+          onToggle={(e) => {
+            if (e.currentTarget.open) setExpanded(key);
+            else setExpanded((current) => (current === key ? null : current));
+          }}
+        >
+          <summary>
+            <span className="heading">
+              <strong>{tr(key)}</strong>
+              <b>{time(minutes)}</b>
+            </span>
+            <MemberShares
+              people={s.people}
+              values={stats(items).mins}
+              format={time}
+            />
+          </summary>
+          {expanded === key && <History s={s} rows={items} open={open} />}
+        </details>
+      ))}
+    </article>
   );
 }
