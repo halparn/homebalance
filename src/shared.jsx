@@ -155,3 +155,35 @@ export function History({ s, rows, open }) {
     </div>
   );
 }
+
+export function MemberShares({ people, values, format }) {
+  const total = values[0] + values[1];
+  const first = pct(values[0], total);
+  return (
+    <span className="member-shares">
+      <span className="share-track" aria-hidden="true">
+        {people.map((p, i) => (
+          <i
+            key={i}
+            style={{
+              width: (total ? (values[i] * 100) / total : 0) + "%",
+              background: p.color,
+            }}
+          />
+        ))}
+      </span>
+      <span className="share-labels">
+        {people.map((p, i) => (
+          <small key={i}>
+            <span className="share-dot" style={{ background: p.color }} />{" "}
+            {p.name}
+            <strong>
+              <span>{format(values[i])}</span> ·{" "}
+              {total ? percent(i ? 100 - first : first) : "—"}
+            </strong>
+          </small>
+        ))}
+      </span>
+    </span>
+  );
+}

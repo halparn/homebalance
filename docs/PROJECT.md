@@ -14,6 +14,12 @@ Both members can choose One-time or Recurring in the current month's expense for
 
 Changes and removals apply from the current month onward and keep recorded payments. Deleting a payment reopens the bill if active that month. Existing planner payment reminders stay visible under recurring expenses until removed. They remain separate from budgeted plans to prevent automatic duplication.
 
+### Reporting periods and contribution shares
+
+Overview, Expenses and Chore insights share the selected period. The default is the selected month, with weekly, yearly and custom date options. Expense forecasts, calendar and monthly budget limits appear in the monthly report. Within a custom period, paid charges use their payment date and pending obligations use their due date. An undated monthly obligation falls on the first day for this calculation.
+
+Home shows each member's share of confirmed shared payments, active work and effort points. Within categories, payment shares use confirmed shared payments and chore shares use active minutes. Pending bills are listed separately from member contributions.
+
 ### Spending analysis
 
 Insights separates Overview, Expenses and Chores. Expense type is independent of category. A cleaning service can be fixed while cleaning supplies are variable. Choosing a type does not schedule a payment. Scheduled bills default to fixed for known amounts and variable for estimates. Members can override the reporting type. Older unlinked payments default to variable until edited. The cleaning category keeps its original key. The picker includes the built-in catalog even for older snapshots.

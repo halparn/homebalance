@@ -1,7 +1,7 @@
 import { WorkFields } from "./work";
 import { CategoryPicker } from "./CategoryPicker";
 import { kinds } from "./categories";
-import { tr, language } from "./locale.js";
+import { tr, language, unit } from "./locale.js";
 import { Language, useLanguage } from "./Language";
 import React, { useState, useEffect, useRef } from "react";
 
@@ -50,6 +50,7 @@ import {
   Balance,
   History,
   Split,
+  MemberShares,
 } from "./shared";
 import { Extra, Insights, Settings, Addons } from "./extra";
 
@@ -936,32 +937,83 @@ export default function App({ cloud }) {
             </div>
             <div className="grid">
               {page !== 2 && (
-                <article>
+                <article
+                  className={
+                    page === 0 ? "home-share-card spending-share" : undefined
+                  }
+                >
                   <h2>
-                    <Wallet /> {tr("Harcama dağılımı")} <b>{cash(st.total)}</b>
+                    <Wallet /> {tr("Harcama dağılımı")}
                   </h2>
-                  <Split s={s} st={st} />
+                  {page === 0 ? (
+                    <>
+                      <strong className="share-total">{cash(st.total)}</strong>
+                      <small>{tr("Ödenen ortak gider payı")}</small>
+                      <MemberShares
+                        people={s.people}
+                        values={st.paid}
+                        format={cash}
+                      />
+                      {!!fixed.pending && (
+                        <small>
+                          {tr("Bekleyen düzenli giderler")} ·{" "}
+                          {cash(fixed.pending)}
+                        </small>
+                      )}
+                      <button className="active" onClick={() => go(3, 1)}>
+                        {tr("Harcama analizini aç")} <ChevronRight />
+                      </button>
+                    </>
+                  ) : (
+                    <Split s={s} st={st} />
+                  )}
                   <Balance s={s} st={st} />
                 </article>
               )}
               {page !== 1 && (
-                <article>
+                <article
+                  className={
+                    page === 0 ? "home-share-card labor-share" : undefined
+                  }
+                >
                   <h2>
-                    <Clock3 /> {tr("Emek dağılımı")} <b>{time(st.minutes)}</b>
+                    <Clock3 /> {tr("Emek dağılımı")}
                   </h2>
-                  <Split work s={s} st={st} />
-                  {page === 2 && (
-                    <button className="active" onClick={() => go(3, 2)}>
-                      {tr("Emek analizini aç")} <ChevronRight />
-                    </button>
+                  {page === 0 ? (
+                    <>
+                      <strong className="share-total">
+                        {time(st.minutes)}
+                      </strong>
+                      <small>{tr("Aktif süre payı")}</small>
+                      <MemberShares
+                        people={s.people}
+                        values={st.mins}
+                        format={time}
+                      />
+                      <small>{tr("Emek puanı payı")}</small>
+                      <MemberShares
+                        people={s.people}
+                        values={st.score}
+                        format={(value) =>
+                          num(value) + " " + unit("puan", value)
+                        }
+                      />
+                    </>
+                  ) : (
+                    <Split work s={s} st={st} />
                   )}
-                  <div className="balance">
-                    {st.minutes
-                      ? st.leader < 0
-                        ? tr("🤝 Puanlar eşit")
-                        : "🏆 " + s.people[st.leader].name + " " + tr("önde")
-                      : tr("✨ İlk işinizi ekleyin")}
-                  </div>
+                  <button className="active" onClick={() => go(3, 2)}>
+                    {tr("Emek analizini aç")} <ChevronRight />
+                  </button>
+                  {page === 2 && (
+                    <div className="balance">
+                      {st.minutes
+                        ? st.leader < 0
+                          ? tr("🤝 Puanlar eşit")
+                          : "🏆 " + s.people[st.leader].name + " " + tr("önde")
+                        : tr("✨ İlk işinizi ekleyin")}
+                    </div>
+                  )}
                 </article>
               )}
               {page === 1 && <FixedExpenses {...ctx} />}

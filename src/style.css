@@ -1253,3 +1253,53 @@ dialog[open] {
 .work-form .schedule-fields h3 svg {
   color: var(--rust);
 }
+
+.report-period {
+  width: min(100%, 550px);
+  justify-self: center;
+  gap: 8px;
+}
+.report-period .period-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1;
+}
+.member-shares {
+  display: grid;
+  gap: 5px;
+}
+.share-track {
+  display: flex;
+  border-radius: 8px;
+  overflow: hidden;
+  height: 6px;
+  background: var(--line);
+}
+.share-labels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  text-align: start;
+}
+.share-labels strong {
+  display: block;
+  color: var(--fg);
+}
+.share-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.home-share-card .share-total {
+  font-size: 1.9rem;
+  color: var(--accent);
+}
+.home-share-card.labor-share .share-total {
+  color: var(--rust);
+}
+.category-row .member-shares {
+  margin-top: 5px;
+}

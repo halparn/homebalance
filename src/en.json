@@ -510,5 +510,19 @@
   "Bekleme": "Waiting",
   "Aktif süre dağılımı": "Active time breakdown",
   "Gün": "Day",
-  "En sık": "Most frequent"
+  "En sık": "Most frequent",
+  "Özel aralık": "Custom range",
+  "Önceki dönem": "Previous period",
+  "Sonraki dönem": "Next period",
+  "Dönem seç": "Select period",
+  "Başlangıç tarihi": "Start date",
+  "Bitiş tarihi": "End date",
+  "Bitiş tarihi başlangıçtan önce olamaz.": "Choose an end date on or after the start date.",
+  "Uygula": "Apply",
+  "Seçili dönem": "Selected period",
+  "Aktif süre payı": "Share of active time",
+  "Emek kategorileri": "Chore categories",
+  "Emek puanı payı": "Share of effort points",
+  "Ödenen ortak gider payı": "Share of paid household expenses",
+  "Harcama analizini aç": "View spending insights"
 }

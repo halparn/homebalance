@@ -90,7 +90,7 @@ test("monthly costs roll forward independently of payment and preserve history",
   );
 });
 
-import { spendingMonth } from "../src/model.js";
+import { spendingMonth, spendingRange } from "../src/model.js";
 test("monthly analysis keeps pending costs out of payer history and forecasts variable costs only", () => {
   const now = "2024-02-10",
     m = "2024-02";
@@ -202,6 +202,14 @@ test("recurring estimates use distinct dates, replace once and retain reporting 
   assert.equal(payFixed(paid, m, bills[1].key, 0), null);
   const report = spendingMonth(paid, m, "2024-02-16");
   assert.equal(report.total, 32345);
+  const dated = { ...paid, rows: [{ ...paid.rows[0], date: "2024-02-15" }] };
+  const range = spendingRange(dated, "2024-02-15", "2024-03-15");
+  assert.equal(range.total, 32345);
+  assert.equal(range.pending, 20000);
+  assert.deepEqual(stats(range.rows).paid, [0, 12345]);
+  const before = spendingRange(dated, "2024-02-01", "2024-02-14");
+  assert.equal(before.total, 10000);
+  assert.equal(before.rows.length, 0);
   assert.equal(report.forecast, 32345);
   assert.equal(report.totals.variable, 32345);
   assert.deepEqual(stats(paid.rows).paid, [0, 12345]);
