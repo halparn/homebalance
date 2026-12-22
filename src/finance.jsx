@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from "react";
 import {
-  ChevronLeft,
   ChevronRight,
   ChartNoAxesColumn,
   CalendarDays,
@@ -17,11 +16,12 @@ import {
   pct,
   stats,
   spendingMonth,
+  spendingRange,
   expenseKind,
 } from "./model";
 import { tr, percent, locale } from "./locale";
 import { change } from "./rewards";
-import { Field, fmt, Modal, History, Split } from "./shared";
+import { Field, fmt, Modal, History, Split, MemberShares } from "./shared";
 import { categoryIcon, kinds } from "./categories";
 import { CategoryPicker } from "./CategoryPicker";
 
@@ -127,7 +127,7 @@ function Detail({ s, open, close, title, entries, previous, series }) {
   );
 }
 
-export function ExpenseBars({ s, m, open, report }) {
+export function ExpenseBars({ s, m, open, report, range }) {
   const [kind, setKind] = useState("all"),
     [selected, pick] = useState(null),
     [all, expand] = useState(false);
@@ -139,19 +139,20 @@ export function ExpenseBars({ s, m, open, report }) {
     .map(([cat, items]) => [cat, totalOf(items)])
     .sort((a, b) => b[1] - a[1]);
   const total = totalOf(entries);
-  const series = selected
-    ? Array.from({ length: 6 }, (_, i) => {
-        const period = month(m, i - 5);
-        return {
-          m: period,
-          amount: totalOf(
-            spendingMonth(s, period).entries.filter(
-              (e) => matches(e) && e.cat === selected,
+  const series =
+    selected && !range
+      ? Array.from({ length: 6 }, (_, i) => {
+          const period = month(m, i - 5);
+          return {
+            m: period,
+            amount: totalOf(
+              spendingMonth(s, period).entries.filter(
+                (e) => matches(e) && e.cat === selected,
+              ),
             ),
-          ),
-        };
-      })
-    : null;
+          };
+        })
+      : null;
   return (
     <article className="expense-bars">
       <h2>
@@ -163,7 +164,9 @@ export function ExpenseBars({ s, m, open, report }) {
         select={setKind}
         items={[["all", tr("Tümü")], ...keys.map((k) => [k, tr(kinds[k])])]}
       />
-      <Line label={monthLabel(m)}>{cash(total)}</Line>
+      <Line label={range ? tr("Seçili dönem") : monthLabel(m)}>
+        {cash(total)}
+      </Line>
       {entries.some((e) => e.bill) && (
         <small>{tr("Bekleyen düzenli giderler dahil")}</small>
       )}
@@ -187,6 +190,21 @@ export function ExpenseBars({ s, m, open, report }) {
             </span>
             <small>{percent(pct(amount, total))}</small>
           </span>
+          {byCat[cat].some((e) => e.row) && (
+            <MemberShares
+              people={s.people}
+              values={
+                stats(byCat[cat].flatMap((e) => (e.row ? [e.row] : []))).paid
+              }
+              format={cash}
+            />
+          )}
+          {byCat[cat].some((e) => e.bill) && (
+            <small>
+              {tr("Bekleyen")} ·{" "}
+              {cash(totalOf(byCat[cat].filter((e) => e.bill)))}
+            </small>
+          )}
         </button>
       ))}
       {!list.length && <small>{tr("Ortak kayıt yok.")}</small>}
@@ -203,7 +221,7 @@ export function ExpenseBars({ s, m, open, report }) {
           open={open}
           title={tr(selected)}
           entries={byCat[selected] ?? []}
-          previous={series[4].amount}
+          previous={series?.[4].amount}
           series={series}
           close={() => pick(null)}
         />
@@ -568,32 +586,16 @@ function Limits({ s, save, report }) {
   );
 }
 
-export function Finance({ s, save, open, m, select }) {
+export function Finance({ s, save, open, m, select, range }) {
   const reports = useMemo(
     () =>
       Array.from({ length: 12 }, (_, i) => spendingMonth(s, month(m, i - 11))),
     [s, m],
   );
-  const r = reports.at(-1),
+  const r = range ? spendingRange(s, ...range) : reports.at(-1),
     prev = reports.at(-2);
   return (
     <>
-      <div className="month report-month">
-        <button
-          aria-label={tr("Önceki ay")}
-          onClick={() => select(month(m, -1))}
-        >
-          <ChevronLeft />
-        </button>
-        {monthLabel(m)}
-        <button
-          aria-label={tr("Sonraki ay")}
-          disabled={r.current}
-          onClick={() => select(month(m, 1))}
-        >
-          <ChevronRight />
-        </button>
-      </div>
       <div className="grid finance">
         <article className="money-summary">
           <h2>
@@ -601,31 +603,38 @@ export function Finance({ s, save, open, m, select }) {
             {tr("Toplam ortak gider")}
           </h2>
           <h1>{cash(r.total)}</h1>
-          <small>
-            {tr("Geçen ay")} · {cash(prev.total)}{" "}
-            {prev.total > 0 && " · " + change(r.total, prev.total)}
-          </small>
+          {!range && (
+            <small>
+              {tr("Geçen ay")} · {cash(prev.total)}{" "}
+              {prev.total > 0 && " · " + change(r.total, prev.total)}
+            </small>
+          )}
           <Line label={tr("Ödendi")}>{cash(r.total - r.pending)}</Line>
           <Line label={tr("Bekleyen düzenli giderler")}>{cash(r.pending)}</Line>
-          {s.budget > 0 ? (
-            <>
-              <progress value={r.total} max={s.budget} />
-              <Line label={tr("Aylık bütçe")}>{cash(s.budget)}</Line>
-              <Line label={r.remaining < 0 ? tr("Aşım") : tr("Kalan")}>
-                {cash(Math.abs(r.remaining))}
-              </Line>
-              {r.daily !== null && (
-                <Line label={tr("Günlük harcanabilir")}>{cash(r.daily)}</Line>
-              )}
-            </>
-          ) : (
-            <small>{tr("Profilde aylık bütçe belirleyebilirsin.")}</small>
-          )}
+          {!range &&
+            (s.budget > 0 ? (
+              <>
+                <progress value={r.total} max={s.budget} />
+                <Line label={tr("Aylık bütçe")}>{cash(s.budget)}</Line>
+                <Line label={r.remaining < 0 ? tr("Aşım") : tr("Kalan")}>
+                  {cash(Math.abs(r.remaining))}
+                </Line>
+                {r.daily !== null && (
+                  <Line label={tr("Günlük harcanabilir")}>{cash(r.daily)}</Line>
+                )}
+              </>
+            ) : (
+              <small>{tr("Profilde aylık bütçe belirleyebilirsin.")}</small>
+            ))}
         </article>
         <Mix report={r} />
-        <ExpenseBars s={s} m={m} open={open} report={r} />
-        <Highlights reports={reports} />
-        <Comparison s={s} reports={reports} select={select} />
+        <ExpenseBars s={s} m={m} open={open} report={r} range={range} />
+        {!range && (
+          <>
+            <Highlights reports={reports} />
+            <Comparison s={s} reports={reports} select={select} />
+          </>
+        )}
         <article>
           <h2>
             {tr("Kim ödedi?")}
@@ -633,8 +642,12 @@ export function Finance({ s, save, open, m, select }) {
           </h2>
           <Split s={s} st={stats(r.rows)} />
         </article>
-        <Limits s={s} report={r} save={save} />
-        <SpendingCalendar key={m} report={r} s={s} open={open} />
+        {!range && (
+          <>
+            <Limits s={s} report={r} save={save} />
+            <SpendingCalendar key={m} report={r} s={s} open={open} />
+          </>
+        )}
         <article>
           <h2>{tr("En büyük ödemeler")}</h2>
           <History

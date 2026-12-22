@@ -1,4 +1,5 @@
-import { WorkReport } from "./work";
+import { ReportPeriod, reportDates } from "./period";
+import { WorkReport, LaborCategories } from "./work";
 import { ExpenseBars, Finance } from "./finance";
 import { builtins, categoryKey } from "./categories";
 import { PushSettings } from "./push";
@@ -218,14 +219,14 @@ export function Extra(ctx) {
     );
   return (
     <>
+      <ExpenseBars s={s} m={m} open={ctx.open} />
+      <LaborCategories s={s} rows={rows} open={ctx.open} />
       {m === month(today(), 0) && <Quick {...ctx} />}
       <Planner {...ctx} compact />
       <Review {...ctx} />
       <MonthBadges s={s} m={m} go={go} />
       {!!(st.total || st.minutes || ctx.fixed.pending) && (
         <>
-          <ExpenseBars s={s} m={m} open={ctx.open} />
-          <Breakdown data={st.labor} format={time} />
           <Trend mode={2} rows={rows.filter((r) => !r.personal)} />
         </>
       )}
@@ -258,7 +259,7 @@ function MonthBadges({ s, m, go }) {
   );
 }
 
-function Timeline({ s, open }) {
+function Timeline({ s, open, range }) {
   const [date, D] = useState(""),
     [who, W] = useState(""),
     [type, T] = useState(""),
@@ -268,6 +269,7 @@ function Timeline({ s, open }) {
   );
   const filtered = rows.filter(
     (r) =>
+      (!range || (r.date >= range[0] && r.date <= range[1])) &&
       (!who || r.who === +who) &&
       (!type || r.type === type) &&
       (!date || r.date === date) &&
@@ -333,18 +335,6 @@ function Timeline({ s, open }) {
     </section>
   );
 }
-function ranges(mode, date, rows) {
-  const m = date.slice(0, 7),
-    year = date.slice(0, 4);
-  const monday = day(date, -((new Date(date).getUTCDay() + 6) % 7));
-  return [
-    [date, date],
-    [monday, day(monday, 6)],
-    [m + "-01", day(month(m, 1) + "-01", -1)],
-    [year + "-01-01", year + "-12-31"],
-    [rows.map((r) => r.date).sort()[0] || today(), today()],
-  ][mode];
-}
 function Trend({ rows, mode }) {
   const groups = Object.groupBy(rows, (r) =>
     r.date.slice(0, mode >= 3 ? 7 : 10),
@@ -378,10 +368,18 @@ function Trend({ rows, mode }) {
   );
 }
 export function Insights({ s, open, save, m, toast, tab, setTab }) {
-  const [mode, M] = useState(2),
+  const [period, setPeriod] = useState("month"),
     [date, D] = useState(m === today().slice(0, 7) ? today() : m + "-01");
   const [trendEnd, setTrendEnd] = useState(null);
-  const [start, end] = ranges(mode, date, s.rows);
+  const [custom, setCustom] = useState([date, date]);
+  const dates = reportDates(period, date, custom);
+  const [start, end] = dates;
+  const mode = period === "month" ? 2 : period === "week" ? 1 : 3;
+  const monthly = period === "month";
+  function selectMonth(key) {
+    setPeriod("month");
+    D(key === month(today(), 0) ? today() : key + "-01");
+  }
   const rows = s.rows
       .filter((r) => !r.personal && r.date >= start && r.date <= end)
       .sort((a, b) => a.date.localeCompare(b.date)),
@@ -418,47 +416,36 @@ export function Insights({ s, open, save, m, toast, tab, setTab }) {
           </button>
         ))}
       </div>
+      <ReportPeriod
+        mode={period}
+        date={date}
+        dates={dates}
+        setMode={(value) => {
+          setTrendEnd(null);
+          setPeriod(value);
+        }}
+        setDate={(value) => {
+          setTrendEnd(null);
+          D(value);
+        }}
+        setCustom={(value) => {
+          setTrendEnd(null);
+          setCustom(value);
+          D(value[1]);
+          setPeriod("custom");
+        }}
+      />
       {tab === 1 ? (
         <Finance
           s={s}
           open={open}
           save={save}
           m={month(date, 0)}
-          select={(period) =>
-            D(period === today().slice(0, 7) ? today() : period + "-01")
-          }
+          select={selectMonth}
+          range={monthly ? null : dates}
         />
       ) : (
         <>
-          <article className="pair">
-            <Select
-              label={tr("Dönem")}
-              list={[
-                tr("Günlük"),
-                tr("Haftalık"),
-                tr("Aylık"),
-                tr("Yıllık"),
-                tr("Tüm zamanlar"),
-              ].map((label, value) => ({ label, value }))}
-              value={mode}
-              onChange={(e) => {
-                setTrendEnd(null);
-                M(+e.target.value);
-              }}
-            />
-            <Field
-              label={tr("Referans tarihi")}
-              type="date"
-              value={date}
-              max={today()}
-              disabled={mode === 4}
-              onChange={(e) => {
-                setTrendEnd(null);
-                if (e.target.value && e.target.value <= today())
-                  D(e.target.value);
-              }}
-            />
-          </article>
           <div className="grid">
             {tab === 0 ? (
               <>
@@ -492,30 +479,32 @@ export function Insights({ s, open, save, m, toast, tab, setTab }) {
                 </article>
                 {mode === 2 && <MonthBadges s={s} m={month(date, 0)} />}
                 <Trend rows={rows} mode={mode} />
-                <article>
-                  <h2>{fmt(date, { month: "long", year: "numeric" })}</h2>
-                  <small>
-                    {tr("Önceki aya göre harcama")}{" "}
-                    {change(
-                      budgetUsed,
-                      prev.total + fixedMonth(s, month(date, -1)).pending,
-                    )}{" "}
-                    {tr("· Emek")} {change(current.minutes, prev.minutes)}
-                  </small>
-                  <b>
-                    {tr("Bütçe:")} {cash(budgetUsed)} /{" "}
-                    {s.budget ? cash(s.budget) : tr("Belirlenmedi")}
-                  </b>
-                  {!!s.budget && (
-                    <>
-                      <progress max={s.budget} value={budgetUsed} />
-                      <small>
-                        {budgetUsed > s.budget ? tr("Aşım") : tr("Kalan")}{" "}
-                        {cash(Math.abs(s.budget - budgetUsed))}
-                      </small>
-                    </>
-                  )}
-                </article>
+                {monthly && (
+                  <article>
+                    <h2>{fmt(date, { month: "long", year: "numeric" })}</h2>
+                    <small>
+                      {tr("Önceki aya göre harcama")}{" "}
+                      {change(
+                        budgetUsed,
+                        prev.total + fixedMonth(s, month(date, -1)).pending,
+                      )}{" "}
+                      {tr("· Emek")} {change(current.minutes, prev.minutes)}
+                    </small>
+                    <b>
+                      {tr("Bütçe:")} {cash(budgetUsed)} /{" "}
+                      {s.budget ? cash(s.budget) : tr("Belirlenmedi")}
+                    </b>
+                    {!!s.budget && (
+                      <>
+                        <progress max={s.budget} value={budgetUsed} />
+                        <small>
+                          {budgetUsed > s.budget ? tr("Aşım") : tr("Kalan")}{" "}
+                          {cash(Math.abs(s.budget - budgetUsed))}
+                        </small>
+                      </>
+                    )}
+                  </article>
+                )}
                 <article>
                   <h2>{tr("Bakiye geçmişi")}</h2>
                   <small>{tr("Önceki dönemler dahil · Alacaklı")}</small>
@@ -538,7 +527,7 @@ export function Insights({ s, open, save, m, toast, tab, setTab }) {
                   </div>
                 </article>
                 <article>
-                  <Timeline s={s} open={open} />
+                  <Timeline s={s} open={open} range={dates} />
                 </article>
               </>
             ) : (

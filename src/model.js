@@ -552,3 +552,27 @@ export function laborReport(rows, person = -1, kind = "all", group = "cat") {
     activeDays: new Set(entries.map((r) => r.date)).size,
   };
 }
+
+export function spendingRange(s, start, end) {
+  const rowsByMonth = Object.groupBy(s.rows, (row) => row.date.slice(0, 7));
+  const entries = [];
+  const totals = { fixed: 0, variable: 0, periodic: 0 };
+  let pending = 0;
+  for (let m = month(start, 0); m <= month(end, 0); m = month(m, 1)) {
+    for (const entry of spendingMonth({ ...s, rows: rowsByMonth[m] ?? [] }, m)
+      .entries) {
+      const date = entry.row?.date ?? entry.bill?.dueDate ?? m + "-01";
+      if (date < start || date > end) continue;
+      entries.push(entry);
+      totals[entry.kind] += entry.amount;
+      if (entry.bill) pending += entry.amount;
+    }
+  }
+  return {
+    entries,
+    totals,
+    total: totals.fixed + totals.variable + totals.periodic,
+    pending,
+    rows: entries.flatMap((entry) => (entry.row ? [entry.row] : [])),
+  };
+}
