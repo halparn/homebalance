@@ -8,7 +8,11 @@ export let language =
     : "tr";
 export const locale = () => (language === "en" ? "en-GB" : "tr-TR");
 export const tr = (text) =>
-  language === "en" && Object.hasOwn(english, text) ? english[text] : text;
+  language === "en" && Object.hasOwn(english, text)
+    ? english[text]
+    : text === "Temizlik ürünleri"
+      ? "Temizlik ve Temizlik ürünleri"
+      : text;
 export const percent = (value) =>
   language === "en" ? value + "%" : "%" + value;
 export function setLanguage(next) {
@@ -19,6 +23,7 @@ export function setLanguage(next) {
 
 const singular = {
   iş: "chore",
+  "aktif gün": "active day",
   "iş ·": "chore ·",
   "iş · Uzmanlık:": "chore · Specialty:",
   kategori: "category",

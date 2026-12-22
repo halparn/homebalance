@@ -20,6 +20,24 @@ export function taskPush(db: SupabaseClient, url: string) {
   }
   return {
     disable,
+    async preferences() {
+      const { data, error } = await db
+        .from("notification_preferences")
+        .select("disabled,minimum")
+        .maybeSingle();
+      if (error) throw error;
+      return data ?? { disabled: ["edited", "deleted"], minimum: 0 };
+    },
+    async savePreferences(disabled: string[], minimum: number) {
+      const {
+        data: { session },
+      } = await db.auth.getSession();
+      if (!session) throw Error("Session expired");
+      const { error } = await db
+        .from("notification_preferences")
+        .upsert({ user_id: session.user.id, disabled, minimum });
+      if (error) throw error;
+    },
     async enabled() {
       const id = localStorage.getItem(marker);
       if (!id || !(await current())) return false;

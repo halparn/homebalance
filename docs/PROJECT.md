@@ -10,17 +10,32 @@ Money uses integer kuruş. Each shared charge allocates the rounded first member
 
 With equal shares, payments of TRY 20,000 and TRY 14,000 leave TRY 3,000 owed to the first member. A transfer from the second member for that amount settles the debt. Transfers do not increase spending. The expense screen also shows the cumulative balance through the selected month.
 
-Both members can manage fixed expenses under Expenses for the current month. Each bill counts toward monthly spending and budget use from its starting month. Only the payer should select “I paid”. This replaces the pending amount with one shared expense credited to that member. Balances, activity reports and awards use confirmed records. Payments for an earlier month default to the first of that month and can be dated within it.
+Both members can choose One-time or Recurring in the current month's expense form. Recurring plans can use fixed or estimated amounts and repeat daily, weekly, every two weeks, monthly or yearly. Each occurrence counts toward spending and budget use in its scheduled month. Only the payer should select “I paid”. This replaces the pending amount with one shared expense credited to that member. Balances, activity reports and awards use confirmed records. Payments for an earlier month default to the scheduled day or the first of that month and can be dated within it.
 
-Changes and removals apply from the current month onward and keep recorded payments. Deleting a payment reopens the bill if active that month. Use either a fixed expense or a planner reminder for the same bill to avoid recording it twice.
+Changes and removals apply from the current month onward and keep recorded payments. Deleting a payment reopens the bill if active that month. Existing planner payment reminders stay visible under recurring expenses until removed. They remain separate from budgeted plans to prevent automatic duplication.
+
+### Spending analysis
+
+Insights separates Overview, Expenses and Chores. Expense type is independent of category. A cleaning service can be fixed while cleaning supplies are variable. Choosing a type does not schedule a payment. Scheduled bills default to fixed for known amounts and variable for estimates. Members can override the reporting type. Older unlinked payments default to variable until edited. The cleaning category keeps its original key. The picker includes the built-in catalog even for older snapshots.
+
+Monthly expenses include outstanding scheduled bills once. The calendar, payer contributions, transaction averages and largest payments only use confirmed shared expenses. The calendar can exclude fixed payments. Category detail follows the active type filter. Category limits are shared, apply to all months, and can be removed by saving zero. General and category budgets are independent.
+
+Daily availability divides the nonnegative remaining budget by days left including today, rounded down to whole kuruş. The forecast adds the current daily average of unscheduled variable spending for each future day, counting periodic and fixed costs just once. The yearly chart compares January through the selected month across three years. An in-progress month includes only known charges.
 
 ## Labor and scheduling
 
-Only active minutes earn points. Multiply them by 0.75, 1, 1.25, 1.5 or 2. A 45-minute hard task earns 67.5 points. Waiting time is tracked separately. Favorites log today's work with the saved defaults. The planner takes a snapshot of the defaults when a task is created.
+Only active minutes earn points. Multiply them by 0.75, 1, 1.25, 1.5 or 2. A 45-minute hard task earns 67.5 points. Waiting time is tracked separately. Favorites log today's work with the saved defaults. The chore editor offers Log chore and Plan. Switching modes preserves the activity, active minutes, effort and note. Plans store a snapshot of the chosen duration and effort. Only the assignee can complete a due task. Completion records shared work with zero waiting time. The owner can adjust the recorded time in history. The pending estimate counts each visible unfinished task once, including only the next occurrence for recurring tasks.
 
-Reminders appear in the bell inside the app. Due tasks generate an entry when marked complete. Repeated charges require confirmation. The next due date follows the previous scheduled date, including overdue cycles. Monthly schedules preserve the original day when possible. Completed work is credited on its actual completion day. Editing or deleting a ledger record does not rewind the planner. Remove an unwanted plan separately.
+Chore insights show the household score split and targets for the period. Person and physical or mental filters apply to the details, active time breakdown and monthly trend. Category, activity and day groups open the corresponding records. Activities are ordered by frequency. Selecting a month in the six-month chart keeps the comparison window in place. Personal entries and pending tasks never contribute to shared totals.
 
-In the managed app, each device can opt into task assignment notifications in Profile. A new chore assigned by the other member or a rotation to you can trigger a generic alert. Personal assignments to yourself, expenses and edits that keep the assignee do not trigger push. Notification language follows the device preference at enrollment. Turn notifications off and on again after changing language. Tapping an alert opens the chore planner. Delivery is best effort.
+The in-app bell and its count show due chores only to their assignee. Both members can still see all chores in the planner and due payment reminders in the bell. Due tasks generate an entry when marked complete. Repeated charges require confirmation. The next due date follows the previous scheduled date, including overdue cycles. Monthly schedules preserve the original day when possible. Completed work is credited on its actual completion day. Editing or deleting a ledger record does not rewind the planner. Remove an unwanted plan separately.
+
+In the managed app, enable phone notifications per device in Profile. Each member can separately select categories and a minimum transaction amount across their own devices. The enrollment language applies until re-enrollment. Alerts may display amounts on the lock screen. Tapping opens chores or expenses. Delivery is best effort.
+
+- New assignments and rotations alert the recipient. Completing a chore alerts the other member if they assigned it after assignment tracking began. Self-assignment never alerts the actor.
+- Shared expenses, fixed payments and transfers notify the other member. Expense edits and deletions default to off. The minimum defaults to TRY 0 and applies to all five transaction types. Personal charges never generate these alerts.
+- Each device can receive one alert per month at 80% of budget and another when over budget, independently for the overall budget and each category limit. A jump directly over budget sends only the over-budget alert. Unpaid scheduled costs count toward spending.
+- Istanbul time governs reminders. Today's chores are summarized at 09:00 and unfinished ones at 18:00. Yesterday's overdue chores are summarized at 10:00. Dated unpaid bills can trigger a reminder at 09:00 on the due date or one day earlier. Monthly dates clamp to month end. Both members can receive a spending summary at 20:00 on the last day.
 
 ## Rewards
 

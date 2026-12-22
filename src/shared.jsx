@@ -21,6 +21,7 @@ export function People({ s, value, onChange }) {
         <button
           type="button"
           key={i}
+          aria-pressed={value === i}
           className={value === i ? "active" : ""}
           onClick={() => onChange(i)}
         >
