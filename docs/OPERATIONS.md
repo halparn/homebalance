@@ -67,3 +67,9 @@ Run `deno check index.ts delivery_test.ts` and `deno test --allow-env delivery_t
 ## Recurring expenses
 
 Apply [008_recurring_expenses.sql](../supabase/migrations/008_recurring_expenses.sql) after 007 before enabling the unified form. Verify the updated notification worker and sender with a dated recurring estimate. Check both overall and category limits before and after confirmation. Test a one-day reminder across a month boundary and confirm that paid occurrences are skipped.
+
+## Approved Google accounts and shared homes
+
+Apply [access requests](../supabase/migrations/20261223161627_access_requests.sql) before [shared homes](../supabase/migrations/20261223162325_shared_homes.sql) in a test project first. Configure the Before User Created hook before enabling signups and Google in Auth. Test an unapproved Google account, then set its request to approved in the private schema and retry. Verify that the account sees its own home only after creating or joining it. Confirm that authenticated clients can read the new public home tables under RLS and call the home RPCs. Keep the private schema outside the Data API.
+
+If the original installation has two members, compare the original balances to HomeBalance under My homes before inviting a third member. Original ledger edits flow into the group ledger. Group entries are visible under My homes. The original dashboard continues to manage its own recurring bills, rewards and device alerts. Check a private receipt upload and download with two accounts in the same home and repeat the download after removing the second account.

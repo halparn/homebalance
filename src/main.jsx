@@ -1,3 +1,4 @@
+import Homes from "./Homes";
 import { WorkFields } from "./work";
 import { CategoryPicker } from "./CategoryPicker";
 import { kinds } from "./categories";
@@ -585,6 +586,8 @@ export default function App({ cloud }) {
     tr("İstatistikler"),
     tr("Profil"),
   ];
+  const [directory, setDirectory] = useState(false);
+  const [requestingAccess, setRequestingAccess] = useState(false);
   const chooseLanguage = useLanguage();
   const switchLanguage = (next) => {
     T("");
@@ -637,7 +640,7 @@ export default function App({ cloud }) {
     }
   }
   useEffect(() => {
-    if (data === null) return;
+    if (data === null || data?.directory || directory) return;
     if (data === undefined) sync();
     const run = () => {
       if (
@@ -655,7 +658,7 @@ export default function App({ cloud }) {
       clearInterval(tick);
       window.removeEventListener("focus", run);
     };
-  }, [data, edit, page]);
+  }, [data, edit, page, directory]);
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     localStorage.theme = dark ? "dark" : "light";
@@ -663,7 +666,12 @@ export default function App({ cloud }) {
   useEffect(() => {
     if (!cloud || !data) return;
     function follow() {
-      const task = new URLSearchParams(location.hash.slice(1)).get("task");
+      const params = new URLSearchParams(location.hash.slice(1));
+      if (params.has("home")) {
+        setDirectory(true);
+        return;
+      }
+      const task = params.get("task");
       const expenses = location.hash === "#expenses";
       const limits = location.hash === "#limits";
       if (!task && !expenses && !limits && location.hash !== "#chores") return;
@@ -690,6 +698,22 @@ export default function App({ cloud }) {
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
   }, [cloud, data, page]);
+  if (cloud && data && (directory || data.directory))
+    return (
+      <Homes
+        cloud={cloud}
+        legacy={!data.directory}
+        back={() => {
+          setDirectory(false);
+          sync(true);
+        }}
+        logout={async () => {
+          await cloud.logout();
+          setDirectory(false);
+          D(null);
+        }}
+      />
+    );
   if (!data)
     return (
       <main className="login">
@@ -749,6 +773,51 @@ export default function App({ cloud }) {
                 {tr("Giriş yap")} <ArrowUpRight />
               </button>
             </form>
+          )}
+          {cloud && data === null && (
+            <>
+              <button
+                onClick={async () => {
+                  try {
+                    await cloud.loginWithGoogle();
+                  } catch {
+                    toast(tr("Bağlantı kurulamadı."));
+                  }
+                }}
+              >
+                {tr("Google ile devam et")}
+              </button>
+              <button
+                aria-expanded={requestingAccess}
+                onClick={() => setRequestingAccess(!requestingAccess)}
+              >
+                {tr("Erişim talep et")}
+              </button>
+              {requestingAccess && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    try {
+                      await cloud.requestAccess(e.currentTarget.address.value);
+                      setRequestingAccess(false);
+                      toast(tr("Talebiniz alındı."));
+                    } catch {
+                      toast(
+                        tr("Talep gönderilemedi. Daha sonra tekrar deneyin."),
+                      );
+                    }
+                  }}
+                >
+                  <Field
+                    label={tr("Google hesabının e-postası")}
+                    name="address"
+                    type="email"
+                    required
+                  />
+                  <button>{tr("Talebi gönder")}</button>
+                </form>
+              )}
+            </>
           )}
           {msg}
         </article>
@@ -827,6 +896,9 @@ export default function App({ cloud }) {
             <img src="/icon.svg" />
             Household
           </button>
+          {cloud && (
+            <button onClick={() => setDirectory(true)}>{tr("Evlerim")}</button>
+          )}
           <nav>
             {nav.map((n, i) => {
               const Icon = icons[i];

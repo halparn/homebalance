@@ -46,8 +46,9 @@ self.addEventListener("push", (event) => {
       body,
       icon: "/icon-192.png",
       tag: id || "task-" + task,
-      data:
-        kind === "assigned"
+      data: details.home
+        ? { home: details.home }
+        : kind === "assigned"
           ? { task }
           : {
               page: details.category
@@ -62,13 +63,15 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = new URL("/", self.location.origin);
-  const { task, page } = event.notification.data;
-  url.hash = task
-    ? "task=" + encodeURIComponent(task)
-    : page === "limits"
-      ? "limits"
-      : page === "chores"
-        ? "chores"
-        : "expenses";
+  const { task, page, home } = event.notification.data;
+  url.hash = home
+    ? "home=" + encodeURIComponent(home)
+    : task
+      ? "task=" + encodeURIComponent(task)
+      : page === "limits"
+        ? "limits"
+        : page === "chores"
+          ? "chores"
+          : "expenses";
   event.waitUntil(self.clients.openWindow(url.href));
 });

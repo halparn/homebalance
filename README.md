@@ -1,6 +1,6 @@
 # Homebalance
 
-A mobile-first household app for two people. See who paid for groceries, who handled the chores and what’s left to settle. Money and effort stay separate, so a higher payment never turns into chore points.
+A mobile-first household app. In managed mode, open My homes to create or join a home, split an expense among selected members, record a transfer or assign a task. The original two-person dashboard also supports detailed budgeting, recurring expenses and chore insights. See who paid for groceries, who handled the chores and what’s left to settle. Money and effort stay separate, so a higher payment never turns into chore points.
 
 <p align="center">
   <img src="docs/images/dashboard.png" width="31%" alt="Monthly spending and contribution breakdown for two household members" />
@@ -60,3 +60,5 @@ The React UI runs in two modes. The local build uses Vite and Node.js with SQLit
 Browser tests and `npm run screenshots` use installed Chrome. Policy tests require PostgreSQL command-line tools. Real cloud access and phone installation require a configured deployment.
 
 [Product guide](docs/PROJECT.md) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md) · [Deployment and recovery](docs/OPERATIONS.md) · [Contributing](CONTRIBUTING.md)
+
+For a manual group-home trial, run `npm run preview:homes` with PostgreSQL command-line tools on PATH and open <http://127.0.0.1:4175>. Choose a sample member and home. Each run starts a fresh temporary database with three members sharing one TRY 1,200 expense. Receipt storage and device push require the managed environment.
