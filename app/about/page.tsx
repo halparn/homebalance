@@ -14,12 +14,11 @@ export default function AboutPage() {
       <section lang="tr">
         <h2>Ortak yaşam, dengeli paylaşım</h2>
         <p>
-          Ev harcamalarını, ortak bakiyeleri ve ev işlerini birlikte takip
-          edin. Bütçelerinizi planlayın ve ev içindeki katkıları görün.
+          Ev harcamalarını, ortak bakiyeleri ve ev işlerini birlikte takip edin.
+          Bütçelerinizi planlayın ve ev içindeki katkıları görün.
         </p>
         <p>
-          Google ile giriş, kimlik doğrulama ve hesap tanımlama için
-          kullanılır.
+          Google ile giriş, kimlik doğrulama ve hesap tanımlama için kullanılır.
         </p>
         <p>
           <a href="/">HomeBalance uygulamasını aç</a>
@@ -34,12 +33,11 @@ export default function AboutPage() {
       <section lang="en">
         <h2>A balanced home starts here</h2>
         <p>
-          Track shared expenses, household balances and chores together.
-          Plan budgets and understand each member's contributions.
+          Track shared expenses, household balances and chores together. Plan
+          budgets and understand each member's contributions.
         </p>
         <p>
-          Google Sign-In is used for authentication and account
-          identification.
+          Google Sign-In is used for authentication and account identification.
         </p>
         <p>
           <a href="/">Open HomeBalance</a>
