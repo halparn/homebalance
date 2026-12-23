@@ -20,7 +20,9 @@ async function encode(blob: Blob) {
   });
 }
 export function connect(url: string, key: string) {
-  const db = createClient(url, key, { auth: { detectSessionInUrl: false } });
+  const db = createClient(url, key, {
+    auth: { detectSessionInUrl: true, flowType: "pkce" },
+  });
   const push = taskPush(db, url);
   const bucket = db.storage.from("household-receipts");
   let who: number | undefined;
@@ -47,7 +49,7 @@ export function connect(url: string, key: string) {
     } = await db.auth.getSession();
     if (!session) return new Response(null, { status: 401 });
     if (who === undefined || version === undefined) who = await membership();
-    if (who === undefined) return new Response(null, { status: 401 });
+    if (who === undefined) return Response.json({ directory: true });
     let query = db.from("household").select("version,state").eq("id", 1);
     if (version !== undefined) query = query.neq("version", version);
     const { data, error } = await query.maybeSingle();
@@ -112,14 +114,76 @@ export function connect(url: string, key: string) {
     push,
     read,
     write,
+    async homes() {
+      const { data, error } = await db
+        .from("homes")
+        .select("id,name,budget")
+        .order("name");
+      if (error) throw error;
+      return data;
+    },
+    async homeReceipt(home: string, entry: string, file?: File) {
+      const receipts = db.storage.from("home-entry-receipts");
+      const path = home + "/" + entry;
+      if (file) {
+        if (file.size > 2000000) throw Error("Attachment exceeds 2 MB");
+        const { error } = await receipts.upload(path, file);
+        if (error) throw error;
+      } else {
+        const { data, error } = await receipts.download(path);
+        if (error) throw error;
+        download(data, "receipt." + data.type.split("/")[1]);
+      }
+    },
+    async homeAction(name: string, args: Record<string, unknown>) {
+      const { data, error } = await db.rpc(name, args);
+      if (error) throw error;
+      return data;
+    },
+    async homeDetails(id: string) {
+      const {
+        data: { session },
+      } = await db.auth.getSession();
+      if (!session) throw Error("Session expired");
+      async function records(table: string, order: string) {
+        const rows = [];
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await db
+            .from(table)
+            .select("*")
+            .eq("home_id", id)
+            .order(order)
+            .range(offset, offset + 499);
+          if (error) throw error;
+          rows.push(...data);
+          if (data.length < 500) return rows;
+        }
+      }
+      const [members, entries] = await Promise.all([
+        records("home_members", "user_id"),
+        records("home_entries", "id"),
+      ]);
+      return {
+        members,
+        entries: entries.sort((a, b) => b.date.localeCompare(a.date)),
+        me: session.user.id,
+      };
+    },
+    async loginWithGoogle() {
+      const { error } = await db.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) throw error;
+    },
+    async requestAccess(address: string) {
+      const { error } = await db.rpc("request_access", { address });
+      if (error) throw error;
+    },
     async login(email: string, password: string) {
       const { error } = await db.auth.signInWithPassword({ email, password });
       if (error) return new Response(null, { status: 401 });
       who = await membership();
-      if (who === undefined) {
-        await db.auth.signOut({ scope: "local" });
-        return new Response(null, { status: 403 });
-      }
       return new Response();
     },
     async logout() {

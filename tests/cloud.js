@@ -10,6 +10,8 @@ try {
     p.setDefaultTimeout(6000);
     p.on("pageerror", (e) => console.error(e));
     let device, preferences;
+    const homes = [],
+      entries = [];
     await p.addInitScript(() => {
       let sub;
       const registration = {
@@ -84,6 +86,10 @@ try {
         }
         return send(device ? [{ id: "fixture" }] : []);
       }
+      if (path === "/rest/v1/rpc/request_access") {
+        assert.deepEqual(req.postDataJSON(), { address: "guest@example.test" });
+        return send(null);
+      }
       if (path === "/auth/v1/token")
         return send({
           access_token: "fixture",
@@ -92,6 +98,34 @@ try {
           expires_in: 3600,
           user: { id: "user" + i, email: "member" + i + "@example.test" },
         });
+      if (path === "/rest/v1/homes") return send(homes);
+      if (path === "/rest/v1/home_members")
+        return send([
+          { user_id: "user" + i, name: "Alex", active: true, owner: true },
+        ]);
+      if (path === "/rest/v1/home_entries") return send(entries);
+      if (path === "/rest/v1/rpc/manage_home") {
+        const { action, value } = req.postDataJSON();
+        assert.equal(action, "create");
+        homes.push({ id: "demo", name: value });
+        return send("demo");
+      }
+      if (path === "/rest/v1/rpc/add_home_entry") {
+        const { cost, h, participants, label, k } = req.postDataJSON();
+        assert.equal(h, "demo");
+        assert.equal(cost, 101);
+        assert.deepEqual(participants, ["user" + i]);
+        entries.push({
+          id: "sample",
+          kind: k,
+          title: label,
+          actor: "user" + i,
+          amount: cost,
+          shares: { ["user" + i]: cost },
+          date: "2026-12-23",
+        });
+        return send(null);
+      }
       if (path === "/rest/v1/household_members") return send([{ slot: i }]);
       if (path === "/rest/v1/household") {
         if (req.method() === "PATCH") {
@@ -105,12 +139,54 @@ try {
     });
     await p.goto("https://home.test/");
     if (!i) await p.getByRole("button", { name: "English" }).click();
+    await p
+      .getByRole("button", {
+        name: i ? "Google ile devam et" : "Continue with Google",
+      })
+      .waitFor();
+    await p
+      .getByRole("button", { name: i ? "Erişim talep et" : "Request access" })
+      .click();
+    await p.locator("input[name=address]").fill("guest@example.test");
+    await p
+      .getByRole("button", { name: i ? "Talebi gönder" : "Send request" })
+      .click();
+    await p
+      .getByText(i ? "Talebiniz alındı." : "Your request has been received.")
+      .waitFor();
     await p.locator("input[type=email]").fill("member" + i + "@example.test");
     await p.locator("input[type=password]").fill("test-input");
     await p.locator("form button").click();
     await p
       .getByText(i ? "Aylık harcama" : "Monthly spending", { exact: true })
       .waitFor();
+    await p.getByRole("button", { name: i ? "Evlerim" : "My homes" }).click();
+    await p
+      .getByRole("button", { name: i ? "Ev oluştur" : "Create a home" })
+      .click();
+    const create = p.locator("form").filter({
+      has: p.getByRole("heading", {
+        name: i ? "Ev oluştur" : "Create a home",
+      }),
+    });
+    await create.locator("[name=home]").fill("Sample home");
+    await create.locator("[name=name]").fill("Alex");
+    await create.getByRole("button").click();
+    await p
+      .locator("summary")
+      .filter({ hasText: i ? "Kayıt ekle" : "Add entry" })
+      .click();
+    await p.locator("[name=label]").fill("Sample groceries");
+    await p.locator("[name=cost]").fill("1.01");
+    await p
+      .getByRole("button", { name: i ? "Kaydet" : "Save", exact: true })
+      .click();
+    await p.getByText(/Sample groceries/).waitFor();
+    await p
+      .getByRole("button", {
+        name: i ? "İlk evime dön" : "Return to my original home",
+      })
+      .click();
     if (!i) {
       await p.getByRole("button", { name: "Add expense" }).click();
       await p.locator("input[name=amount]").fill("42.25");

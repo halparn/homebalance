@@ -48,3 +48,17 @@ In the managed app, enable phone notifications per device in Profile. Each membe
 Lifetime levels start at 0, 100, 500, 1,500, 5,000 and 10,000 shared points. The profile lists badge requirements. The monthly review awards titles for the higher score, higher paid amount, more jobs and higher points in cleaning, cooking, litter care, mental work and jobs lasting at most ten minutes. Competitive humor adds the lower-score and later-first-job titles. Ties do not produce individual winners. Balances, awards and monthly reviews are derived from records after each correction. Current budget and humor settings also apply to historical reports.
 
 Sharing uses the device share sheet or clipboard. It includes financial totals. No public report link is generated.
+
+## Managed access requests
+
+The managed login accepts access requests for a Google account email. An operator reviews pending addresses in the Dashboard Table Editor under private.access_requests and sets the status to approved or rejected. Approval permits account creation. A household membership is separately required to read household data. Existing members can continue using their passwords.
+
+For rollout, apply the access request migration and enable public.check_signup_approval as the Before User Created hook **before** allowing new signups. Configure the Google provider with its server-side OAuth credentials, register the Supabase callback URL with Google, and allowlist the application origin in Supabase Auth. Keep anonymous sign-ins disabled. Removing an approval only affects account creation. Remove the household membership to revoke access to household data.
+
+## Additional homes
+
+An authenticated member can open My homes, create a home with a display name, or join using the home code shared by its owner. The owner must invite the account's email first. Each home has its own members, expenses, transfers, tasks and balances. A shared expense assigns integer kuruş to the selected participants at creation. Ties for the remaining kuruş follow member UUID order. Transfers increase the sender's balance and decrease the recipient's balance. Only the assigned member can finish a task. Removed members retain their history and lose access. The original two-person ledger and its detailed reports remain accessible to its original members.
+
+When both original slots are present during migration, HomeBalance appears under My homes. Slot 0 owns this home. Its shared expenses and transfers follow edits to the original ledger. Group entries appear in My homes. Personal entries, receipts and advanced planning stay in the original dashboard.
+
+Group homes support equal or exact per-member shares, expense receipts, monthly budgets and recurring bills. A member confirms each due bill to book its expense. A bill starting on January 31 returns to March 31 after February. Tasks can rotate among active members when the assignee completes an occurrence. The group monthly summary shows recorded spending, remaining budget and completed tasks by scheduled date. Device alerts for group entries follow membership and notification preferences.

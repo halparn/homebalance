@@ -36,3 +36,7 @@ Store the expense type on the payment independently of its category. Infer fixed
 ## Recurring expenses
 
 Use one expense form for payments and schedules. Keep report classification independent of recurrence. Retain monthly payment identifiers and add the scheduled day for plans that can occur several times a month. This lets a confirmed amount replace exactly one estimate even if the payment date changes. Existing planner reminders stay accessible without creating additional budget commitments.
+
+## Additional household records
+
+Use relational home membership and entry tables for new homes. Store each expense's allocation at entry time so joining or leaving cannot change earlier balances. Keep existing household snapshots, receipt keys, ledger revisions and reminder jobs in their original storage during the transition.

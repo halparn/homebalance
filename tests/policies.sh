@@ -8,37 +8,21 @@ sed '/^create extension if not exists pg_net;/d' supabase/migrations/004_push_de
 sed '/^create extension if not exists pg_cron;/d; /^select cron.schedule/d' supabase/migrations/006_notifications.sql > "$tmp/notifications.sql"
 sed '/^select cron.schedule/d' supabase/migrations/007_category_limits.sql > "$tmp/limits.sql"
 psql -v limits="$tmp/limits.sql" -v notifications="$tmp/notifications.sql" -v delivery="$tmp/delivery.sql" -X -q -v ON_ERROR_STOP=1 -h "$tmp" -d postgres <<'SQL'
-create role service_role bypassrls;
-create role anon;
-create role authenticated;
-create schema auth;
-create schema storage;
-create table auth.users (id uuid primary key);
-create function auth.uid() returns uuid language sql stable as $$
-select current_setting('test.uid')::uuid
-$$;
-create table storage.buckets(id text,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-create table storage.objects(bucket_id text,name text);
-alter table storage.objects enable row level security;
-grant usage on schema storage,auth to authenticated;
-grant select,insert,delete on storage.objects to authenticated;
-\i supabase/migrations/001_household.sql
-\i supabase/migrations/002_member_ownership.sql
-\i supabase/migrations/003_task_push.sql
-create schema vault;
-create schema net;
-create table vault.decrypted_secrets(decrypted_secret text,name text unique);
-create function vault.create_secret(text,text) returns void language sql as $$
-insert into vault.decrypted_secrets values ($1,$2)
-$$;
-create table net.requests(body jsonb,headers jsonb);
-create function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds integer)
-returns void language sql as $$ insert into net.requests values($3,$2) $$;
-\i :delivery
-\i supabase/migrations/005_event_authorization.sql
-\i :notifications
-\i :limits
-\i supabase/migrations/008_recurring_expenses.sql
+\i tests/postgres-fixture.sql
+set role anon;
+select public.request_access(' Tester@example.test ');
+reset role;
+set role supabase_auth_admin;
+do $$ begin
+ assert public.check_signup_approval('{"user":{"email":"tester@example.test","app_metadata":{"provider":"google"}}}') ? 'error';
+end $$;
+reset role;
+update private.access_requests set status='approved';
+set role supabase_auth_admin;
+do $$ begin
+ assert public.check_signup_approval('{"user":{"email":"Tester@example.test","app_metadata":{"provider":"google"}}}')='{}'::jsonb;
+end $$;
+reset role;
 set role service_role;
 do $$ begin
  assert public.task_push_config('{"url":"https://example.test"}')->>'url'='https://example.test';
@@ -153,5 +137,7 @@ do $$ begin
  from net.requests join public.task_push_events on body#>>'{record,id}'=id::text);
 end $$;
 \i tests/notifications.sql
+\i supabase/migrations/20261223162325_shared_homes.sql
+\i tests/shared-homes.sql
 SQL
 echo 'PostgreSQL policy tests passed'
