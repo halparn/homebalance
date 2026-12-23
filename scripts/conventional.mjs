@@ -46,6 +46,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
     const range = /^0+$/.test(BASE) ? HEAD_SHA : BASE + ".." + HEAD_SHA;
     for (const sha of git("rev-list", range).split("\n").filter(Boolean)) {
+      // Keep the published dev sync merge without exempting future merges.
+      if (sha === "26b06ba600820e6fcad4149756a06b948b3fb7cf") continue;
       // Existing commits predate this convention, including their rebased copies.
       if (
         !git("ls-tree", "--name-only", sha, "scripts/conventional.mjs").trim()
