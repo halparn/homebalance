@@ -718,8 +718,7 @@ export default function App({ cloud }) {
     return (
       <main className="login">
         <article>
-          <img src="/house.svg" />
-          <h1>Alesio</h1>
+          <h1 className="wordmark">Alesio</h1>
           <Language onChange={switchLanguage} />
           {data === undefined ? (
             tr("Bağlanıyor…")
@@ -900,8 +899,7 @@ export default function App({ cloud }) {
     <>
       <header>
         <div className="wrap">
-          <button className="brand" onClick={() => go(0)}>
-            <img src="/icon.svg" />
+          <button className="brand wordmark" onClick={() => go(0)}>
             Alesio
           </button>
           {cloud && (
@@ -973,7 +971,7 @@ export default function App({ cloud }) {
                   )}
                   <Extra {...ctx} slot="delta" />
                 </div>
-                <img src="/house.svg" />
+                <img src="/house.svg" alt="" />
               </div>
             )}
             <div className="pair actions">

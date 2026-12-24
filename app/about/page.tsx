@@ -13,7 +13,7 @@ export default function AboutPage() {
         lineHeight: 1.8,
       }}
     >
-      <h1>Alesio</h1>
+      <h1 className="wordmark">Alesio</h1>
       <section lang="tr">
         <h2>Ortak yaşam, dengeli paylaşım</h2>
         <p>

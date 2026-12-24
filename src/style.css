@@ -5,15 +5,15 @@
   font:
     15px "Plus Jakarta Sans Variable",
     sans-serif;
-  --bg: #f6f6fb;
+  --bg: #faf7f4;
   --paper: white;
-  --fg: #25213d;
-  --soft: #6a6981;
-  --line: #eae8f3;
-  --accent: #6740d3;
+  --fg: #2d1734;
+  --soft: #706276;
+  --line: #ede6ef;
+  --accent: #652ee8;
   --tint: #f2eeff;
-  --warm: #fff1e9;
-  --rust: #ab4b22;
+  --warm: #ffede9;
+  --rust: #a33525;
   background: var(--bg);
   color: var(--fg);
   font-weight: 600;
@@ -27,8 +27,8 @@
   --line: #353149;
   --accent: #baa3ff;
   --tint: #342953;
-  --warm: #462e28;
-  --rust: #ffb58f;
+  --warm: #49282c;
+  --rust: #ffac9f;
 }
 button,
 input,
@@ -132,15 +132,30 @@ nav,
 header .wrap {
   height: 78px;
 }
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.055em;
+  color: #410b3d;
+  text-decoration: none;
+}
+.dark .wordmark {
+  color: var(--fg);
+}
+.wordmark::before {
+  content: "";
+  width: 1.35em;
+  height: 1.35em;
+  flex: none;
+  background: url("/icon.svg") center / contain no-repeat;
+}
 .brand {
   padding: 0;
-  font-size: 22px;
-  font-weight: 850;
-  letter-spacing: -1px;
   margin-right: auto;
-}
-.brand img {
-  width: 38px;
 }
 nav {
   margin: auto;
@@ -175,16 +190,13 @@ main > * {
   white-space: nowrap;
   gap: 0;
 }
-.hero,
-.login article {
-  background: linear-gradient(115deg, #5930be, #7953df 62%, #9674f0);
+.hero {
+  background: linear-gradient(115deg, #42158e, #652ee8 62%, #9360f2);
   color: white;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   border-radius: 26px;
-}
-.hero {
   min-height: 204px;
   display: flex;
   align-items: center;
@@ -229,7 +241,7 @@ main > * {
   margin-left: auto;
 }
 button.primary {
-  background: #7049dc;
+  background: #652ee8;
   color: #fff;
   border: none;
 }
@@ -375,19 +387,25 @@ body:has(dialog[open]) {
 }
 .login article {
   width: min(100%, 400px);
-  padding: 28px;
+  padding: 32px 24px;
   text-align: center;
+  box-shadow: 0 14px 44px #410b3d0a;
 }
-.login img {
-  width: 85%;
-  margin: auto;
+.login .wordmark {
+  font-size: clamp(36px, 10vw, 44px);
+  justify-self: center;
 }
 .login form {
-  background: var(--paper);
-  color: var(--fg);
-  border-radius: 18px;
-  padding: 20px;
   text-align: left;
+}
+.login form p {
+  text-align: center;
+}
+.login a {
+  color: var(--accent);
+}
+.login article > button:first-of-type {
+  border: 1px solid var(--line);
 }
 @media (max-width: 900px) {
   nav {
@@ -431,11 +449,8 @@ body:has(dialog[open]) {
     border-radius: 19px;
     gap: 12px;
   }
-  .brand {
+  .wordmark {
     font-size: 20px;
-  }
-  .brand img {
-    width: 34px;
   }
   h1 {
     font-size: 1.3rem;
@@ -553,11 +568,11 @@ body:has(dialog[open]) {
 }
 .trend i {
   width: 15px;
-  background: #8059de;
+  background: #652ee8;
   border-radius: 6px 6px 0 0;
 }
 .trend i + i {
-  background: #ff9866;
+  background: #ff654f;
 }
 .timeline {
   max-height: 65dvh;
@@ -707,7 +722,6 @@ dialog[open] {
 }
 .login .language {
   justify-self: center;
-  background: #0002;
 }
 .language button {
   min-height: 38px;
@@ -718,9 +732,6 @@ dialog[open] {
   color: var(--accent);
   background: var(--paper);
   box-shadow: 0 2px 5px #20154b18;
-}
-.login .language button[aria-pressed="false"]:hover {
-  background: #ffffff25;
 }
 
 .fixed-bill {
@@ -1349,7 +1360,6 @@ dialog[open] {
   min-height: 32px;
 }
 .homes-bar,
-.homes-brand,
 .homes-actions,
 .homes-account {
   display: flex;
@@ -1359,15 +1369,6 @@ dialog[open] {
 .homes-bar {
   justify-content: space-between;
   margin-bottom: 1.8rem;
-}
-.homes-brand {
-  letter-spacing: -0.035em;
-  font-weight: 800;
-}
-.homes-brand svg {
-  color: var(--accent);
-  width: 25px;
-  height: 25px;
 }
 .home-directory h1 {
   font-size: clamp(2.1rem, 6vw, 3.2rem);
