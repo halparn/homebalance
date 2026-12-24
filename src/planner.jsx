@@ -309,10 +309,9 @@ export function Review({ rows, s, m, st, toast }) {
     ],
   ];
   async function share() {
-    const text = [
-      "Household · " + label,
-      ...cards.map((c) => c.join(" ")),
-    ].join("\n");
+    const text = ["Alesio · " + label, ...cards.map((c) => c.join(" "))].join(
+      "\n",
+    );
     try {
       if (navigator.share) await navigator.share({ text });
       else {
@@ -326,7 +325,7 @@ export function Review({ rows, s, m, st, toast }) {
   return (
     <article className="review">
       <h2>
-        <PartyPopper /> Household Wrapped
+        <PartyPopper /> {tr("Alesio ay özeti")}
       </h2>
       <h1>{label}</h1>
       <p>{tr("Birlikte neler başardınız?")}</p>

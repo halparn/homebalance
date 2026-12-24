@@ -719,7 +719,7 @@ export default function App({ cloud }) {
       <main className="login">
         <article>
           <img src="/house.svg" />
-          <h1>Household</h1>
+          <h1>Alesio</h1>
           <Language onChange={switchLanguage} />
           {data === undefined ? (
             tr("Bağlanıyor…")
@@ -819,6 +819,14 @@ export default function App({ cloud }) {
               )}
             </>
           )}
+          <small>
+            <a
+              style={{ color: "inherit" }}
+              href={cloud ? "/about" : "https://alesio.app/about"}
+            >
+              {tr("Alesio hakkında")}
+            </a>
+          </small>
           {msg}
         </article>
       </main>
@@ -894,7 +902,7 @@ export default function App({ cloud }) {
         <div className="wrap">
           <button className="brand" onClick={() => go(0)}>
             <img src="/icon.svg" />
-            Household
+            Alesio
           </button>
           {cloud && (
             <button onClick={() => setDirectory(true)}>{tr("Evlerim")}</button>

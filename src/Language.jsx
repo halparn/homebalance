@@ -5,8 +5,7 @@ export function useLanguage() {
   const [active, activate] = useState(language);
   useEffect(() => {
     document.documentElement.lang = active;
-    document.title =
-      active === "en" ? "Household · Our home" : "Household · Evimiz";
+    document.title = "Alesio";
   }, [active]);
   return (next) => {
     setLanguage(next);

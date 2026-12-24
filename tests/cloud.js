@@ -6,7 +6,9 @@ const browser = await chromium.launch({ channel: "chrome" });
 let home = { version: 0, state: null };
 try {
   for (const i of [0, 1]) {
-    const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const p = await browser.newPage({
+      viewport: { width: i ? 360 : 390, height: 844 },
+    });
     p.setDefaultTimeout(6000);
     p.on("pageerror", (e) => console.error(e));
     let device, preferences;
@@ -44,7 +46,12 @@ try {
         url = new URL(req.url()),
         path = url.pathname;
       if (url.hostname === "home.test") {
-        const file = path === "/" ? "/index.html" : path;
+        const file =
+          path === "/"
+            ? "/index.html"
+            : ["/about", "/privacy", "/terms"].includes(path)
+              ? path + ".html"
+              : path;
         const type = {
           ".html": "text/html",
           ".css": "text/css",
@@ -154,6 +161,18 @@ try {
     await p
       .getByText(i ? "Talebiniz alındı." : "Your request has been received.")
       .waitFor();
+    await p
+      .getByRole("link", { name: i ? "Alesio hakkında" : "About Alesio" })
+      .click();
+    assert.equal(await p.title(), "Alesio");
+    await p.getByRole("heading", { name: "Alesio", exact: true }).waitFor();
+    const lang = i ? "tr" : "en";
+    const section = p.locator("section[lang=" + lang + "]");
+    await section.locator('a[href="/privacy"]').click();
+    assert.match(await p.title(), /Privacy Policy.*Alesio/);
+    await section.locator('a[href="/terms"]').click();
+    assert.match(await p.title(), /Terms of Service.*Alesio/);
+    await p.getByRole("link", { name: "Alesio", exact: true }).click();
     await p.locator("input[type=email]").fill("member" + i + "@example.test");
     await p.locator("input[type=password]").fill("test-input");
     await p.locator("form button").click();

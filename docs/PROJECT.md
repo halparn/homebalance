@@ -1,4 +1,4 @@
-# Household product guide
+# Alesio product guide
 
 The two members share a ledger, work history and planner. Personal entries stay visible to both people but do not affect shared totals. Use the timeline filters for individual records and the dashboard month picker for past reviews.
 
