@@ -5,7 +5,7 @@ description: Prepare or update Homebalance pull requests, organize commits and s
 
 # Prepare a pull request
 
-Read [repository rules](../../../AGENTS.md) and [contribution conventions](../../../CONTRIBUTING.md). Use the authorized GitHub connector for remote operations. Confirm the base and head. Development targets dev and approved releases go from dev to master.
+Read [repository rules](../../../AGENTS.md) and [contribution conventions](../../../CONTRIBUTING.md). Use the authorized GitHub connector for remote operations. Confirm the base and head. Development targets dev. For production, follow the release procedure in CONTRIBUTING.md and open the approved release/* branch against master.
 
 1. Inspect the exact outgoing files and changes. Group related behavior and tests. Check proposed titles with `npm run check:subject -- "<subject>"`. Run `npm run check:secrets` before pushing.
 2. Follow the [PR template](../../../.github/pull_request_template.md). Explain the user impact, evidence and any migration or recovery implications. Distinguish local checks from hosted CI and mark simulations clearly.

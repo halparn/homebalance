@@ -2,6 +2,13 @@
 
 Start with [local setup](README.md#quick-start). Work on one change at a time. Target `dev` for development and `master` for reviewed releases. Use **Rebase and merge**. Avoid rewriting shared history.
 
+## Release pull requests
+
+1. Record the current master SHA and the approved dev SHA. Compare their file trees directly. If they match, the release is already present and no PR is needed.
+2. Start a fresh `release/<topic>` branch at the recorded master SHA. Apply the reviewed changes from dev, preserving any independent work on master. Stop and report overlapping changes that need a decision.
+3. Review the exact diff against master. For a full release, verify the candidate tree equals the approved dev tree. For a partial release, verify only the approved patch. Record the source SHA and comparison in the PR.
+4. Open the PR from the release branch to master. If master advances, rebuild the candidate on the new base and repeat verification. Merge an approved release using **Rebase and merge**.
+
 ## Commit subjects and pull request titles
 
 Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) in English. Write an imperative summary in at most 72 characters, without a final period. The scope is optional. Pick the type that describes the change.

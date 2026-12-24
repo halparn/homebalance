@@ -2,7 +2,7 @@
 
 ## Branches and deployment
 
-Use `dev` for development and `master` for reviewed releases. The repository configuration disables Vercel Git deployments for `dev`. Set Vercel's production branch to `master` when connecting the project. Keep Supabase automatic branching and automatic production deployments disabled. Apply reviewed migrations separately during approved releases. A push to `dev` should never change the production database.
+Use `dev` for development. Follow the [release procedure](../CONTRIBUTING.md#release-pull-requests) for each production PR. The repository configuration disables Vercel Git deployments for `dev`. Set Vercel's production branch to `master` when connecting the project. Keep Supabase automatic branching and automatic production deployments disabled. Apply reviewed migrations separately during approved releases. A push to `dev` should never change the production database.
 
 ## Alesio production domain
 

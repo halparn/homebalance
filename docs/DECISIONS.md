@@ -7,6 +7,10 @@
 - Use in-app reminders and confirmation for recurring bills. No background worker, push subscription, analytics tracker or paid service is needed.
 - Keep money and labor independent. Store money in kuruş and labor in active minutes with quarter-step multipliers.
 
+## Release branches
+
+GitHub rebase merges assign new commit IDs. Long-lived dev and master branches can contain identical files while their common ancestor still predates earlier releases. A direct PR between them can therefore replay released changes. Each release uses a fresh branch based on master and a reviewed comparison of file contents. See the [release procedure](../CONTRIBUTING.md#release-pull-requests).
+
 ## Why one versioned household document?
 
 **Context.** Two members edit a shared history. Completing a task creates a ledger entry and advances its schedule together. Restoring a backup also replaces several collections at once.

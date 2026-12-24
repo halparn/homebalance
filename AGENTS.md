@@ -40,6 +40,8 @@ Run `npm run check` after edits. Track milestones locally in `IMPLEMENTATION_PLA
 
 Use the separately authorized GitHub connection for `halparn/homebalance`. Send development changes to `dev`. Reserve `master` for approved releases. Do not enable automatic Supabase deployments for development pushes.
 
+Never open a PR directly from dev to master. For each approved release, start a fresh release/* branch at current master and carry only the approved changes from dev. Follow the [release procedure](CONTRIBUTING.md#release-pull-requests).
+
 Use rebase for branch synchronization and GitHub's **Rebase and merge** for approved pull requests. Do not substitute squash or merge commits. If rebase is blocked, report the conflict before changing strategy. Never force-push shared history without explicit approval.
 
 Use Conventional Commits for all new commits and PR titles. Follow [CONTRIBUTING.md](CONTRIBUTING.md) and check each proposed subject with `npm run check:subject -- "<subject>"` before using the GitHub connector. Keep changes focused. Document material design decisions, show verified behavior with synthetic examples and keep the README accurate.

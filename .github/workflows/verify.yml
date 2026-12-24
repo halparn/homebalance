@@ -24,6 +24,20 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify release branch and baseline
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          case "$GITHUB_HEAD_REF" in
+            release/?*) ;;
+            *) echo "::error::Open production PRs from a fresh release/<topic> branch."; exit 1 ;;
+          esac
+          git merge-base --is-ancestor "$BASE" "$HEAD_SHA" || {
+            echo "::error::Rebuild the release candidate on current master."
+            exit 1
+          }
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc

@@ -35,7 +35,7 @@ These skills are scoped to this repository. Choose the one that matches the requ
 | [Feature Development](../../.agents/skills/feature-development/SKILL.md) | Use `$feature-development` to add a category filter to the expense list.                         | Working flow and acceptance checks   |
 | [Test Engineer](../../.agents/skills/test-engineer/SKILL.md)             | Use `$test-engineer` to test a missed monthly task across February.                              | A repeatable regression test         |
 | [UI Designer](../../.agents/skills/ui-designer/SKILL.md)                 | Use `$ui-designer` to improve the quick log layout for long activity names.                      | Before and after observations        |
-| [Pull Request](../../.agents/skills/pull-request/SKILL.md)               | Use `$pull-request` to draft a dev to master PR without publishing it.                           | Checked title and review notes       |
+| [Pull Request](../../.agents/skills/pull-request/SKILL.md)               | Use `$pull-request` to draft a release PR based on current master without publishing it.         | Checked title and review notes       |
 | [Release Manager](../../.agents/skills/release-manager/SKILL.md)         | Use `$release-manager` to assess release readiness without deploying.                            | Readiness decision and rollback plan |
 
 ## Keep changes traceable
