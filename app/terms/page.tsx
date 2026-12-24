@@ -1,4 +1,7 @@
-export const metadata = { title: "Terms of Service | HomeBalance" };
+export const metadata = {
+  alternates: { canonical: "https://alesio.app/terms" },
+  title: "Terms of Service | Alesio",
+};
 
 export default function TermsPage() {
   return (
@@ -10,7 +13,7 @@ export default function TermsPage() {
         lineHeight: 1.8,
       }}
     >
-      <a href="/">HomeBalance</a>
+      <a href="/">Alesio</a>
       <section lang="tr">
         <h1>Kullanım Koşulları</h1>
         <p>Son güncelleme: 23 Aralık 2026</p>
@@ -18,9 +21,9 @@ export default function TermsPage() {
           <a href="#english">English version</a>
         </p>
         <p>
-          HomeBalance ev harcamalarını, görevleri ve ortak bakiyeleri takip
-          etmek için sunulur. Banka, ödeme hizmeti veya finansal danışmanlık
-          hizmeti değildir.
+          Alesio ev harcamalarını, görevleri ve ortak bakiyeleri takip etmek
+          için sunulur. Banka, ödeme hizmeti veya finansal danışmanlık hizmeti
+          değildir.
         </p>
         <p>
           Kullanıcılar girdikleri bilgilerin doğruluğundan, hesap güvenliğinden
@@ -44,7 +47,7 @@ export default function TermsPage() {
         <h2>Terms of Service</h2>
         <p>Last updated: December 23, 2026</p>
         <p>
-          HomeBalance is provided to track household expenses, tasks and shared
+          Alesio is provided to track household expenses, tasks and shared
           balances. It is not a bank, payment service or financial advisory
           service.
         </p>

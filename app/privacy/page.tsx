@@ -1,4 +1,7 @@
-export const metadata = { title: "Privacy Policy | HomeBalance" };
+export const metadata = {
+  alternates: { canonical: "https://alesio.app/privacy" },
+  title: "Privacy Policy | Alesio",
+};
 
 export default function PrivacyPage() {
   return (
@@ -10,7 +13,7 @@ export default function PrivacyPage() {
         lineHeight: 1.8,
       }}
     >
-      <a href="/">HomeBalance</a>
+      <a href="/">Alesio</a>
       <section lang="tr">
         <h1>Gizlilik Politikası</h1>
         <p>Son güncelleme: 23 Aralık 2026</p>
@@ -18,7 +21,7 @@ export default function PrivacyPage() {
           <a href="#english">English version</a>
         </p>
         <p>
-          HomeBalance, kimlik doğrulama ve erişim yönetimi için e-posta, hesap
+          Alesio, kimlik doğrulama ve erişim yönetimi için e-posta, hesap
           kimliği ve Google temel profil bilgilerini işler. Kullanıcıların
           girdiği harcamalar, transferler, görevler, bütçeler, fişler, tercihler
           ve bildirim cihaz bilgileri de işlenebilir.
@@ -48,8 +51,8 @@ export default function PrivacyPage() {
         <h2>Privacy Policy</h2>
         <p>Last updated: December 23, 2026</p>
         <p>
-          HomeBalance processes email addresses, account identifiers and basic
-          Google profile information for authentication and access management.
+          Alesio processes email addresses, account identifiers and basic Google
+          profile information for authentication and access management.
           User-submitted expenses, transfers, tasks, budgets, receipts,
           preferences and notification device information may also be processed.
         </p>
