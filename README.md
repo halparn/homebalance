@@ -1,6 +1,6 @@
-# Homebalance
+# Alesio
 
-A mobile-first household app. In managed mode, open My homes to create or join a home, split an expense among selected members, record a transfer or assign a task. The original two-person dashboard also supports detailed budgeting, recurring expenses and chore insights. See who paid for groceries, who handled the chores and what’s left to settle. Money and effort stay separate, so a higher payment never turns into chore points.
+[Alesio](https://alesio.app) helps households manage expenses and responsibilities together. In managed mode, open My homes to create or join a home, split an expense among selected members, record a transfer or assign a task. The original two-person dashboard also supports detailed budgeting, recurring expenses and chore insights. See who paid for groceries, who handled the chores and what’s left to settle. Money and effort stay separate, so a higher payment never turns into chore points.
 
 <p align="center">
   <img src="docs/images/dashboard.png" width="31%" alt="Monthly spending and contribution breakdown for two household members" />

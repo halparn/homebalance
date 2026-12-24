@@ -33,7 +33,7 @@ self.addEventListener("push", (event) => {
             "80% of budget reached. Remaining",
           ],
   };
-  let body = messages[kind]?.[en ? 1 : 0] ?? "Household";
+  let body = messages[kind]?.[en ? 1 : 0] ?? "Alesio";
   if (kind === "budget" && details.category)
     body = (en ? "Category budget" : "Kategori bütçesi") + " · " + body;
   if (details.amount != null) body += " · " + amount(details.amount);
@@ -42,7 +42,7 @@ self.addEventListener("push", (event) => {
   if (details.count != null) body += " · " + details.count;
   const chores = ["completed", "morning", "late", "evening"].includes(kind);
   event.waitUntil(
-    self.registration.showNotification("Household", {
+    self.registration.showNotification("Alesio", {
       body,
       icon: "/icon-192.png",
       tag: id || "task-" + task,

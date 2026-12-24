@@ -4,6 +4,17 @@
 
 Use `dev` for development and `master` for reviewed releases. The repository configuration disables Vercel Git deployments for `dev`. Set Vercel's production branch to `master` when connecting the project. Keep Supabase automatic branching and automatic production deployments disabled. Apply reviewed migrations separately during approved releases. A push to `dev` should never change the production database.
 
+## Alesio production domain
+
+After the approved release reaches Ready on Vercel, open https://alesio.app/about, https://alesio.app/privacy and https://alesio.app/terms while signed out. Verify HTTPS and the redirect from www.alesio.app to alesio.app.
+
+- In Supabase Auth URL Configuration, set the Site URL to `https://alesio.app`. The Google sign-in handler passes `window.location.origin` as `redirectTo`, so allow the exact production origin `https://alesio.app` (the browser returns to the root). Keep a previously approved old origin only while existing clients need it.
+- In Google Auth Platform, confirm the JavaScript origin `https://alesio.app` where required and retain the project's existing Supabase callback URI ending in `/auth/v1/callback`. Confirm the audience and publishing status.
+- Set the consent screen name to Alesio, the authorized domain to `alesio.app`, and the homepage, privacy and terms URLs to the three public pages above. Keep the Search Console DNS verification record. Retry Google branding verification after the release propagates.
+- Check rejection of an unapproved signup, approved account access, isolation between homes and existing balances. Sessions, PWA installation and notification permission are origin-specific. Existing members may need to sign in, install the app and enable notifications again.
+
+This release requires no database migrations. To roll back, revert the branding commit and redeploy the previous application.
+
 ## Credential handling
 
 Keep all credential values out of version control. Use provider secrets for privileged operations. Never use a public environment variable for an administrative key, database connection string, password or personal token. Only the Supabase project URL and publishable client key belong in the public build. The browser can read both. User authentication and database policies control data access.

@@ -1,4 +1,7 @@
-export const metadata = { title: "HomeBalance" };
+export const metadata = {
+  alternates: { canonical: "https://alesio.app/about" },
+  title: "Alesio",
+};
 
 export default function AboutPage() {
   return (
@@ -10,18 +13,18 @@ export default function AboutPage() {
         lineHeight: 1.8,
       }}
     >
-      <h1>HomeBalance</h1>
+      <h1>Alesio</h1>
       <section lang="tr">
         <h2>Ortak yaşam, dengeli paylaşım</h2>
         <p>
-          Ev harcamalarını, ortak bakiyeleri ve ev işlerini birlikte takip edin.
-          Bütçelerinizi planlayın ve ev içindeki katkıları görün.
+          Alesio ile ortak harcamaları ve bakiyeleri takip edin. Ev bütçesini
+          birlikte planlayın, ev işlerini ve sorumlulukları paylaşın.
         </p>
         <p>
           Google ile giriş, kimlik doğrulama ve hesap tanımlama için kullanılır.
         </p>
         <p>
-          <a href="/">HomeBalance uygulamasını aç</a>
+          <a href="/">Alesio uygulamasını aç</a>
         </p>
         <p>
           <a href="/privacy">Gizlilik Politikası</a>
@@ -33,14 +36,14 @@ export default function AboutPage() {
       <section lang="en">
         <h2>A balanced home starts here</h2>
         <p>
-          Track shared expenses, household balances and chores together. Plan
-          budgets and understand each member's contributions.
+          Use Alesio to track shared expenses and balances, plan household
+          budgets, and share chores and responsibilities.
         </p>
         <p>
           Google Sign-In is used for authentication and account identification.
         </p>
         <p>
-          <a href="/">Open HomeBalance</a>
+          <a href="/">Open Alesio</a>
         </p>
         <p>
           <a href="/privacy">Privacy Policy</a>
@@ -49,7 +52,8 @@ export default function AboutPage() {
         </p>
       </section>
       <p>
-        Contact: <a href="mailto:halparn@gmail.com">halparn@gmail.com</a>
+        İletişim / Contact:{" "}
+        <a href="mailto:halparn@gmail.com">halparn@gmail.com</a>
       </p>
     </main>
   );
