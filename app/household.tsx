@@ -12,7 +12,7 @@ export default function Household() {
     return (
       <main className="login">
         <article>
-          <h1>Alesio</h1>
+          <h1 className="wordmark">Alesio</h1>
           <Language onChange={choose} />
           <p>{tr("Güvenli bağlantı henüz yapılandırılmadı.")}</p>
         </article>
