@@ -13,7 +13,9 @@ export default function TermsPage() {
         lineHeight: 1.8,
       }}
     >
-      <a href="/">Alesio</a>
+      <a className="wordmark" href="/">
+        Alesio
+      </a>
       <section lang="tr">
         <h1>Kullanım Koşulları</h1>
         <p>Son güncelleme: 23 Aralık 2026</p>

@@ -123,10 +123,7 @@ export default function Homes({ cloud, legacy, back, logout }) {
   return (
     <main className="home-directory">
       <div className="homes-bar">
-        <span className="homes-brand">
-          <House aria-hidden="true" />
-          Alesio
-        </span>
+        <span className="wordmark">Alesio</span>
         <Language onChange={choose} />
       </div>
       <div className="homes-account">
