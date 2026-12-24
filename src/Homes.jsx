@@ -125,7 +125,7 @@ export default function Homes({ cloud, legacy, back, logout }) {
       <div className="homes-bar">
         <span className="homes-brand">
           <House aria-hidden="true" />
-          HomeBalance
+          Alesio
         </span>
         <Language onChange={choose} />
       </div>

@@ -1,4 +1,4 @@
-# Homebalance handbook
+# Alesio handbook
 
 Start with a user action, follow it to the implementation, then check the evidence. [The verification map](engineering/verification.md) connects each behavior to its code and tests.
 

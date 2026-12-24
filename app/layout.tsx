@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import "@fontsource-variable/plus-jakarta-sans/index.css";
 import "../src/style.css";
 export const metadata = {
-  title: "Household · Evimiz",
+  title: "Alesio",
   verification: {
     google: "gDDzXK23mHL6YDDoU-U9UWEDzrY606Wmm4EXU4I_sKU",
   },
